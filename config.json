@@ -1,0 +1,29 @@
+{
+  "siteUrl": "https://www.hecpro.ch",
+  "boutiqueUrl": "https://www.hecpro.ch",
+  "hebergeur": "GitHub Pages (GitHub Inc., États-Unis)",
+  "domaineGithubPages": "",
+
+  "whatsapp": {
+    "numero": "41787560571",
+    "affichage": "+41 78 756 05 71",
+    "coaching": "https://wa.link/ardcc6"
+  },
+
+  "exploitant": {
+    "nom": "",
+    "adresse": "",
+    "email": ""
+  },
+
+  "packs": {
+    "decouverte": { "prix": 89, "prixBarre": null },
+    "elite": { "prix": 225, "prixBarre": 250 }
+  },
+
+  "coaching": { "prix": 45, "duree": "60 minutes" },
+
+  "offreGratuite": { "active": true, "matiere": "microeconomie" },
+
+  "sponsors": ["Red Bull", "El Tony Mate", "Payot"]
+}
