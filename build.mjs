@@ -1,6 +1,7 @@
 // Génère le site statique dans docs/. Aucune dépendance : node build.mjs
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { matieres, comparatif, avis, faq, coachingPoints, cgv, confidentialite } from './src/contenu.mjs';
 import { figure } from './src/figures.mjs';
@@ -24,6 +25,8 @@ const logo = `<svg class="logo" viewBox="0 0 ${lw} ${lh}" role="img" aria-label=
 const prix = (p, depuis) => `<span class="prix">${p.prixBarre ? `<s><span class="sr">Ancien prix </span>${p.prixBarre} CHF</s> ` : ''}<strong${depuis ? ` data-depuis="${depuis}"` : ''}>${p.prix} CHF</strong></span>`;
 const mots = (s) => s.split(' ').map((m, i) => `<span class="mot"><span style="--i:${i}">${m}</span></span>`).join(' ');
 const ext = 'rel="noopener"';
+// Version ajoutée aux fichiers de style et de script : un visiteur ne garde jamais l'ancienne
+const V = createHash('sha256').update(['style.css', 'site.js', 'figures.mjs'].map((f) => readFileSync(join(ICI, 'src', f))).join('')).digest('hex').slice(0, 8);
 
 // Espaces insécables devant ? ! : » et % dans le texte, jamais dans les balises
 const typo = (html) => html.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>)/).map((s) => s.startsWith('<') ? s : s.replace(/ ([?!:»%])/g, '\u00a0$1').replace(/« /g, '«\u00a0').replace(/(\d) (CHF|minutes|heures|matières)/g, '$1\u00a0$2')).join('');
@@ -55,8 +58,8 @@ function page({ chemin, titre, desc, corps, actif = '', ld = [], classe = '', ba
 <link rel="icon" href="${r}assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="${r}assets/icone-180.png">
 <link rel="preload" href="${r}assets/fonts/alegreya.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${r}assets/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="modulepreload" href="${r}assets/figures.js">
-<link rel="stylesheet" href="${r}assets/style.css">
+<link rel="modulepreload" href="${r}assets/figures.js?v=${V}">
+<link rel="stylesheet" href="${r}assets/style.css?v=${V}">
 <script type="application/ld+json">${JSON.stringify(graph)}</script>
 </head>
 <body class="${classe}">
@@ -85,7 +88,7 @@ ${corps(r)}
   <p class="cadre-page pied-note">HEC Pro est un projet indépendant, non affilié à l’Université de Lausanne.</p>
 </footer>
 ${barre}
-<script src="${r}assets/site.js" type="module"></script>
+<script src="${r}assets/site.js?v=${V}" type="module"></script>
 </body>
 </html>`;
   const dossier = join(OUT, chemin);
@@ -120,7 +123,7 @@ const ldFaq = (l) => ({ '@type': 'FAQPage', mainEntity: l.map(([q, a]) => ({ '@t
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, 'assets'), { recursive: true });
 for (const d of ['img', 'fonts', 'video', 'favicon.svg', 'icone-180.png', 'partage.jpg']) { try { cpSync(join(ICI, 'src/assets', d), join(OUT, 'assets', d), { recursive: true }); } catch { console.warn('Fichier absent :', d); } }
-for (const [de, vers] of [['style.css', 'style.css'], ['site.js', 'site.js'], ['figures.mjs', 'figures.js']]) cpSync(join(ICI, 'src', de), join(OUT, 'assets', vers));
+for (const [de, vers] of [['style.css', 'style.css'], ['site.js', 'site.js'], ['figures.mjs', 'figures.js']]) writeFileSync(join(OUT, 'assets', vers), readFileSync(join(ICI, 'src', de), 'utf8').replace("'./figures.js'", `'./figures.js?v=${V}'`));
 
 // ───────── Accueil
 page({
