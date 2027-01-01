@@ -273,3 +273,4 @@ ul,ol{list-style:none}
   .prix .arrive{display:inline-block;animation:atterrir .45s cubic-bezier(.2,1.6,.4,1)}
   @keyframes atterrir{0%{transform:scale(1)}40%{transform:scale(1.16)}100%{transform:scale(1)}}
 }
+@media(max-width:860px){.video-barre{gap:.3rem!important;left:.4rem!important}.video-barre button{padding:0 .55rem;font-size:.84rem;height:2rem}.video-barre [data-pause]{width:2rem}}
