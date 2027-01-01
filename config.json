@@ -2,6 +2,7 @@
   "siteUrl": "https://www.hecpro.ch",
   "boutiqueUrl": "https://www.hecpro.ch",
   "espaceActif": false,
+  "connexionInterne": true,
   "hebergeur": "GitHub Pages (GitHub Inc., États-Unis)",
   "domaineGithubPages": "",
   "whatsapp": {

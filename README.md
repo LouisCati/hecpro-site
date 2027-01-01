@@ -30,7 +30,7 @@ Le site complet est régénéré dans `docs/`. Il n'y a rien à installer à par
 
 L'espace étudiant est à l'adresse `/espace/`. Cette page ne contient aucun cours : tout vient du serveur, après connexion et vérification de l'achat.
 
-Tant que `espaceActif` vaut `false` dans `config.json`, les boutons d'achat et de connexion mènent à Podia. Pour basculer :
+Tant que `espaceActif` vaut `false` dans `config.json`, les boutons d'achat mènent à Podia. La connexion passe par notre espace dès que `connexionInterne` vaut `true`. Pour basculer :
 
 1. Ajoute les clés Stripe et Resend dans Supabase (Edge Functions, Secrets) : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `EMAIL_EXPEDITEUR`.
 2. Fais un achat test et vérifie que le cours s'ouvre.

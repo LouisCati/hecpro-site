@@ -18,9 +18,9 @@ const totalSepare = matieres.reduce((s, m) => s + m.prix, 0);
 const totalLecons = matieres.reduce((s, m) => s + m.lecons, 0);
 const parMatiere = Math.round(elite.prix / matieres.length);
 const offreSur = (slug) => C.offreGratuite.active && C.offreGratuite.matiere === slug;
-// Tant que espaceActif vaut false, les achats et la connexion passent par Podia
+// Tant que espaceActif vaut false, les achats passent par Podia. connexionInterne envoie déjà la connexion sur notre espace
 const achat = (slug) => C.espaceActif ? `@@R@@espace/#/acheter/${slug}` : `${SHOP}/${slug}/buy`;
-const COMPTE = C.espaceActif ? '@@R@@espace/' : `${SHOP}/account/sessions/new`;
+const COMPTE = C.espaceActif || C.connexionInterne ? '@@R@@espace/' : `${SHOP}/account/sessions/new`;
 const logoTxt = readFileSync(join(ICI, 'src/assets/logo.path.txt'), 'utf8').split('\n');
 const [lw, lh] = logoTxt[0].split(' ');
 const logo = `<svg class="logo" viewBox="0 0 ${lw} ${lh}" role="img" aria-label="HEC Pro"><path fill="currentColor" fill-rule="evenodd" d="${logoTxt[1]}"/></svg>`;
@@ -255,7 +255,7 @@ if (C.espaceActif) {
   redirige('checkout/cart', '../../formation/');
   for (const s of ['pack-elite', 'pack-decouverte', ...matieres.map((m) => m.slug)]) redirige(`${s}/buy`, `../../espace/#/acheter/${s}`);
 } else if (SHOP !== SITE) {
-  redirige('account/sessions/new', `${SHOP}/account/sessions/new`);
+  redirige('account/sessions/new', C.connexionInterne ? '../../../espace/' : `${SHOP}/account/sessions/new`);
   redirige('checkout/cart', `${SHOP}/checkout/cart`);
   redirige('p/join', `${SHOP}/p/join`);
   for (const s of ['pack-elite', 'pack-decouverte', ...matieres.map((m) => m.slug)]) redirige(`${s}/buy`, achat(s));
