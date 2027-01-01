@@ -285,3 +285,4 @@ ul,ol{list-style:none}
   .hero .ok{order:5;margin-top:1.2rem}
 }
 @media(max-width:860px){.hero-objets{max-width:33rem}.hero [data-lire-video]{display:none}}
+.hero,.entete{margin-top:-1px;padding-top:1px}
