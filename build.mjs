@@ -18,7 +18,9 @@ const totalSepare = matieres.reduce((s, m) => s + m.prix, 0);
 const totalLecons = matieres.reduce((s, m) => s + m.lecons, 0);
 const parMatiere = Math.round(elite.prix / matieres.length);
 const offreSur = (slug) => C.offreGratuite.active && C.offreGratuite.matiere === slug;
-const achat = (slug) => `${SHOP}/${slug}/buy`;
+// Tant que espaceActif vaut false, les achats et la connexion passent par Podia
+const achat = (slug) => C.espaceActif ? `@@R@@espace/#/acheter/${slug}` : `${SHOP}/${slug}/buy`;
+const COMPTE = C.espaceActif ? '@@R@@espace/' : `${SHOP}/account/sessions/new`;
 const logoTxt = readFileSync(join(ICI, 'src/assets/logo.path.txt'), 'utf8').split('\n');
 const [lw, lh] = logoTxt[0].split(' ');
 const logo = `<svg class="logo" viewBox="0 0 ${lw} ${lh}" role="img" aria-label="HEC Pro"><path fill="currentColor" fill-rule="evenodd" d="${logoTxt[1]}"/></svg>`;
@@ -26,7 +28,7 @@ const prix = (p, depuis) => `<span class="prix">${p.prixBarre ? `<s><span class=
 const mots = (s) => s.split(' ').map((m, i) => `<span class="mot"><span style="--i:${i}">${m}</span></span>`).join(' ');
 const ext = 'rel="noopener"';
 // Version ajoutée aux fichiers de style et de script : un visiteur ne garde jamais l'ancienne
-const V = createHash('sha256').update(['style.css', 'site.js', 'figures.mjs'].map((f) => readFileSync(join(ICI, 'src', f))).join('')).digest('hex').slice(0, 8);
+const V = createHash('sha256').update(['style.css', 'site.js', 'figures.mjs', 'espace/espace.js', 'espace/espace.css'].map((f) => readFileSync(join(ICI, 'src', f))).join('')).digest('hex').slice(0, 8);
 
 // Espaces insécables devant ? ! : » et % dans le texte, jamais dans les balises
 const typo = (html) => html.split(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>)/).map((s) => s.startsWith('<') ? s : s.replace(/ ([?!:»%])/g, '\u00a0$1').replace(/« /g, '«\u00a0').replace(/(\d) (CHF|minutes|heures|matières)/g, '$1\u00a0$2')).join('');
@@ -70,7 +72,7 @@ function page({ chemin, titre, desc, corps, actif = '', ld = [], classe = '', ba
     <button class="menu-bouton" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
     <nav id="menu" class="menu" aria-label="Navigation principale">
       ${nav.map(([h, n]) => `<a href="${r}${h}/"${actif === h ? ' aria-current="page"' : ''}>${n}</a>`).join('\n      ')}
-      <a class="menu-compte" href="${SHOP}/account/sessions/new">Se connecter</a>
+      <a class="menu-compte" href="${COMPTE}">Se connecter</a>
       <a class="bouton" href="${r}pack-elite/">Voir le Pack Elite</a>
     </nav>
   </div>
@@ -82,7 +84,7 @@ ${corps(r)}
   <div class="cadre-page pied-grille">
     <div class="pied-marque">${logo}<p>La plateforme de révision pour la première année à HEC Lausanne.</p></div>
     <nav aria-label="Matières"><h2>Matières</h2>${matieres.map((m) => `<a href="${r}${m.slug}/">${m.nom}</a>`).join('')}</nav>
-    <nav aria-label="Offres"><h2>Offres</h2><a href="${r}pack-elite/">Pack Elite</a><a href="${r}pack-decouverte/">Pack Découverte</a><a href="${r}coaching/">Coaching privé</a><a href="${SHOP}/account/sessions/new">Se connecter</a></nav>
+    <nav aria-label="Offres"><h2>Offres</h2><a href="${r}pack-elite/">Pack Elite</a><a href="${r}pack-decouverte/">Pack Découverte</a><a href="${r}coaching/">Coaching privé</a><a href="${COMPTE}">Se connecter</a></nav>
     <div><h2>Contact</h2><a href="${WA_SALUT}" ${ext}>WhatsApp ${C.whatsapp.affichage}</a>${C.exploitant.email ? `<a href="mailto:${C.exploitant.email}">${C.exploitant.email}</a>` : ''}${C.exploitant.nom ? `<p>${C.exploitant.nom}</p>` : ''}${C.exploitant.adresse ? `<p>${C.exploitant.adresse}</p>` : ''}<a href="${r}terms/">Conditions générales de vente</a><a href="${r}privacy/">Politique de confidentialité</a></div>
   </div>
   <p class="cadre-page pied-note">HEC Pro est un projet indépendant, non affilié à l’Université de Lausanne.</p>
@@ -93,7 +95,7 @@ ${barre}
 </html>`;
   const dossier = join(OUT, chemin);
   mkdirSync(dossier, { recursive: true });
-  writeFileSync(join(dossier, 'index.html'), typo(html));
+  writeFileSync(join(dossier, 'index.html'), typo(html.replaceAll('@@R@@', r)));
   pages.push(chemin);
 }
 
@@ -123,7 +125,7 @@ const ldFaq = (l) => ({ '@type': 'FAQPage', mainEntity: l.map(([q, a]) => ({ '@t
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, 'assets'), { recursive: true });
 for (const d of ['img', 'fonts', 'video', 'favicon.svg', 'icone-180.png', 'partage.jpg']) { try { cpSync(join(ICI, 'src/assets', d), join(OUT, 'assets', d), { recursive: true }); } catch { console.warn('Fichier absent :', d); } }
-for (const [de, vers] of [['style.css', 'style.css'], ['site.js', 'site.js'], ['figures.mjs', 'figures.js']]) writeFileSync(join(OUT, 'assets', vers), readFileSync(join(ICI, 'src', de), 'utf8').replace("'./figures.js'", `'./figures.js?v=${V}'`));
+for (const [de, vers] of [['style.css', 'style.css'], ['site.js', 'site.js'], ['figures.mjs', 'figures.js'], ['espace/espace.js', 'espace.js'], ['espace/espace.css', 'espace.css']]) writeFileSync(join(OUT, 'assets', vers), readFileSync(join(ICI, 'src', de), 'utf8').replace("'./figures.js'", `'./figures.js?v=${V}'`));
 
 // ───────── Accueil
 page({
@@ -235,10 +237,24 @@ const legal = (l) => l.map(([t, ps], i) => `<h2>${i + 1}. ${t}</h2>${ps.map((p) 
 page({ chemin: 'terms', titre: 'Conditions générales de vente', desc: 'Conditions générales de vente de HEC Pro : prix, paiement, accès aux contenus, garantie satisfait ou remboursé sous 24 heures.', corps: () => `<article class="legal cadre-page"><h1>Conditions générales de vente</h1>${legal(cgv)}</article>` });
 page({ chemin: 'privacy', titre: 'Politique de confidentialité', desc: 'Quelles données HEC Pro traite, pourquoi, avec quels prestataires, et quels sont tes droits.', corps: () => `<article class="legal cadre-page"><h1>Politique de confidentialité</h1>${legal(confidentialite(C))}</article>` });
 
+// ───────── Espace étudiant : une coquille vide, tout le contenu vient du serveur après connexion
+mkdirSync(join(OUT, 'espace'), { recursive: true });
+writeFileSync(join(OUT, 'espace/index.html'), `<!doctype html>
+<html lang="fr-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mes cours | HEC Pro</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0abab5">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://whenzhbcmlwuzolmnbjp.supabase.co; frame-src https://drive.google.com; base-uri 'none'; form-action 'self'">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/style.css?v=${V}"><link rel="stylesheet" href="../assets/espace.css?v=${V}"></head>
+<body class="espace" data-racine="../" data-aide="${WA_SALUT}"><template id="logo">${logo}</template><a class="saut" href="#contenu">Aller au contenu</a><div id="app"></div><noscript><p class="ep-charge">Active JavaScript pour ouvrir tes cours.</p></noscript><script type="module" src="../assets/espace.js?v=${V}"></script></body></html>`);
+
 // ───────── Redirections, 404, sitemap
 const redirige = (chemin, vers) => { mkdirSync(join(OUT, chemin), { recursive: true }); writeFileSync(join(OUT, chemin, 'index.html'), `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=${vers}"><title>Redirection</title><p><a href="${vers}">Continuer</a></p></html>`); };
 redirige('5e03136e-d781-4c58-a356-1863f514d574', '../avis/');
-if (SHOP !== SITE) {
+if (C.espaceActif) {
+  redirige('account/sessions/new', '../../../espace/');
+  redirige('p/products', '../../espace/');
+  redirige('p/join', '../../espace/');
+  redirige('checkout/cart', '../../formation/');
+  for (const s of ['pack-elite', 'pack-decouverte', ...matieres.map((m) => m.slug)]) redirige(`${s}/buy`, `../../espace/#/acheter/${s}`);
+} else if (SHOP !== SITE) {
   redirige('account/sessions/new', `${SHOP}/account/sessions/new`);
   redirige('checkout/cart', `${SHOP}/checkout/cart`);
   redirige('p/join', `${SHOP}/p/join`);

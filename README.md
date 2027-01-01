@@ -26,17 +26,19 @@ Le site complet est régénéré dans `docs/`. Il n'y a rien à installer à par
 
 **Autre hébergeur** : envoie le contenu de `docs/` par FTP. Les liens sont relatifs, le site fonctionne aussi dans un sous-dossier.
 
-## Basculer hecpro.ch vers ce site
+## Passer de Podia à l'espace étudiant
 
-L'ordre compte. Si le domaine bascule avant l'étape 2, les boutons d'achat ne mènent plus à Podia.
+L'espace étudiant est à l'adresse `/espace/`. Cette page ne contient aucun cours : tout vient du serveur, après connexion et vérification de l'achat.
 
-1. Dans Podia, remplace le domaine `www.hecpro.ch` par un sous-domaine, par exemple `app.hecpro.ch` (CNAME vers `sites.podia.com`).
-2. Dans `config.json`, mets `"boutiqueUrl": "https://app.hecpro.ch"`, puis lance `node build.mjs`. Les anciennes adresses de connexion, de panier et d'achat redirigent alors toutes seules vers Podia.
-3. Vérifie un achat de bout en bout.
-4. Fais pointer `www.hecpro.ch` vers le nouvel hébergeur. Pour GitHub Pages, renseigne aussi `domaineGithubPages` dans `config.json`.
-5. Adapte `hebergeur` dans `config.json` : ce nom apparaît dans la politique de confidentialité.
+Tant que `espaceActif` vaut `false` dans `config.json`, les boutons d'achat et de connexion mènent à Podia. Pour basculer :
 
-Les liens vers hecpro.ch dans les emails déjà envoyés par Podia peuvent cesser de fonctionner après l'étape 1.
+1. Ajoute les clés Stripe et Resend dans Supabase (Edge Functions, Secrets) : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `EMAIL_EXPEDITEUR`.
+2. Fais un achat test et vérifie que le cours s'ouvre.
+3. Donne l'accès aux étudiants qui ont déjà acheté sur Podia.
+4. Mets `"espaceActif": true`, lance `node build.mjs` et publie.
+5. Fais pointer `www.hecpro.ch` vers ce site, puis renseigne `domaineGithubPages` et `hebergeur` dans `config.json`.
+
+Les anciennes adresses de Podia (connexion, panier, produits, achat) redirigent alors vers le nouveau site.
 
 ## À ne jamais mettre dans ce dépôt
 

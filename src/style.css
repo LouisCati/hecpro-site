@@ -24,7 +24,7 @@ ul,ol{list-style:none}
 .saut:focus{top:1rem}
 .cadre-page{width:min(100% - 2.5rem,75rem);margin-inline:auto}
 
-.bouton{display:inline-block;background:var(--encre);color:#fff;border:2px solid var(--encre);border-radius:6px;padding:.72rem 1.25rem;font-weight:600;line-height:1.3;text-decoration:none;text-align:center}
+.bouton{display:inline-block;background:var(--encre);color:#fff;border:2px solid var(--encre);border-radius:6px;padding:.72rem 1.25rem;font:600 1.0625rem/1.3 var(--texte);cursor:pointer;text-decoration:none;text-align:center}
 .bouton:hover{background:#0d4d52;border-color:#0d4d52}
 .bouton.contour,.bouton.clair{background:transparent;color:var(--encre)}
 .bouton.contour:hover,.bouton.clair:hover{background:var(--encre);color:#fff;border-color:var(--encre)}
