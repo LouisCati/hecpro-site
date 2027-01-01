@@ -274,3 +274,14 @@ ul,ol{list-style:none}
   @keyframes atterrir{0%{transform:scale(1)}40%{transform:scale(1.16)}100%{transform:scale(1)}}
 }
 @media(max-width:860px){.video-barre{gap:.3rem!important;left:.4rem!important}.video-barre button{padding:0 .55rem;font-size:.84rem;height:2rem}.video-barre [data-pause]{width:2rem}}
+@media(max-width:860px){
+  .hero-texte{display:contents}
+  .hero-grille{justify-items:start;padding-block:.75rem 2.5rem}
+  .hero h1{order:1;font-size:clamp(2.3rem,10.5vw,3.6rem)}
+  .hero .actions{order:2;margin-top:1.1rem;gap:.6rem}
+  .hero .actions .bouton{padding:.65rem .95rem}
+  .hero-objets{order:3;width:100%;margin-top:1.2rem;height:min(112vw,32rem)}
+  .hero .chapeau{order:4;margin-top:1.2rem}
+  .hero .ok{order:5;margin-top:1.2rem}
+}
+@media(max-width:860px){.hero-objets{max-width:33rem}.hero [data-lire-video]{display:none}}
