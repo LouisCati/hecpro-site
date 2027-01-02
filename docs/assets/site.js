@@ -1,4 +1,4 @@
-import { dessin, repos } from './figures.js?v=d1923181';
+import { dessin, repos } from './figures.js?v=25cdbbc9';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,6 +12,9 @@ const bouton = $('.menu-bouton'), menu = $('#menu');
 const basculer = (ouvert) => { bouton.setAttribute('aria-expanded', ouvert); menu.classList.toggle('ouvert', ouvert); };
 bouton.addEventListener('click', () => basculer(bouton.getAttribute('aria-expanded') !== 'true'));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('ouvert')) { basculer(false); bouton.focus(); } });
+
+// Déjà connecté : le lien mène droit aux cours et le dit
+try { if (localStorage.getItem('hecpro-session')) $$('a[href$="espace/"]').forEach((a) => { if (a.textContent.trim() === 'Se connecter') a.textContent = 'Mes cours'; }); } catch { /* stockage bloqué */ }
 
 // En-tête : il se resserre en descendant
 const tete = $('.tete'); new IntersectionObserver(([e]) => tete.classList.toggle('mince', !e.isIntersecting)).observe(tete.previousElementSibling.insertAdjacentElement('afterend', Object.assign(document.createElement('i'), { className: 'repere', ariaHidden: 'true' })));

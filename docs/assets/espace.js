@@ -1,4 +1,4 @@
-import { figure, dessin } from './figures.js?v=d1923181';
+import { figure, dessin } from './figures.js?v=25cdbbc9';
 
 const SB = 'https://whenzhbcmlwuzolmnbjp.supabase.co', CLE = 'sb_publishable_PttpYQG1RliSIx7WiBpshA__TVhD8gO';
 const app = document.getElementById('app');
@@ -9,27 +9,35 @@ const n = '\u00a0';
 const lire = () => { try { return JSON.parse(localStorage.getItem('hecpro-session')); } catch { return null; } };
 const ecrire = (s) => { session = s; try { s ? localStorage.setItem('hecpro-session', JSON.stringify(s)) : localStorage.removeItem('hecpro-session'); } catch { /* navigation privée */ } };
 let session = lire();
-const auth = async (chemin, corps) => { const r = await fetch(`${SB}/auth/v1/${chemin}`, { method: 'POST', headers: { apikey: CLE, 'content-type': 'application/json' }, body: JSON.stringify(corps) }); const d = await r.json().catch(() => ({})); return r.ok ? d : null; };
+const auth = async (chemin, corps) => { const r = await fetch(`${SB}/auth/v1/${chemin}`, { method: 'POST', headers: { apikey: CLE, 'content-type': 'application/json' }, body: JSON.stringify(corps) }); return { ...(await r.json().catch(() => ({}))), statut: r.status }; };
 const garder = (d) => ecrire({ a: d.access_token, r: d.refresh_token, x: Date.now() + (d.expires_in - 60) * 1000, e: d.user?.email });
+// L'étudiant reste connecté : la session se prolonge toute seule. Une clé de renouvellement ne sert qu'une fois,
+// donc un seul onglet à la fois la demande, et les autres reprennent la nouvelle. Une panne ou une coupure ne déconnecte jamais.
+const seul = (f) => navigator.locks ? navigator.locks.request('hecpro-session', f) : f();
 let renouvellement = null;
-const jeton = async () => {
-  if (!session) return null;
-  if (Date.now() < session.x) return session.a;
-  renouvellement ??= auth('token?grant_type=refresh_token', { refresh_token: session.r }).then((d) => { d ? garder(d) : ecrire(null); }).finally(() => { renouvellement = null; });
-  await renouvellement; return session?.a ?? null;
-};
+const renouveler = () => renouvellement ??= seul(async () => {
+  const autre = lire(); if (autre && session && autre.r !== session.r) session = autre;
+  if (!session || Date.now() < session.x) return;
+  const d = await auth('token?grant_type=refresh_token', { refresh_token: session.r });
+  if (d.access_token) garder(d); else if ([400, 401, 403].includes(d.statut)) ecrire(null); else throw new Refus('serveur');
+}).finally(() => { renouvellement = null; });
+const jeton = async () => { if (session && Date.now() >= session.x) await renouveler(); return session?.a ?? null; };
+// Connexion ou déconnexion dans un autre onglet
+addEventListener('storage', (e) => { if (e.key !== 'hecpro-session') return; const avant = session?.e; session = lire(); if (session?.e !== avant) { memoire.clear(); pagesLues.clear(); afficher(); } });
 class Refus extends Error {}
-const appel = async (q, o = {}) => {
+const appel = async (q, o = {}, essai = 0) => {
   const t = await jeton(); if (!t) throw new Refus('connexion');
   const r = await fetch(`${SB}/functions/v1/espace?${q}`, { ...o, headers: { apikey: CLE, authorization: `Bearer ${t}`, ...(o.headers ?? {}) } });
-  if (r.ok) return r;
+  if (r.ok) { r.jeton = t; return r; }
   const d = await r.json().catch(() => ({}));
+  // Une session refusée est d'abord renouvelée, on ne redemande l'email que si elle est vraiment finie
+  if (r.status === 401 && d.erreur !== 'appareils' && !essai) { if (session?.a === t) session.x = 0; return appel(q, o, 1); }
   if (r.status === 401) { ecrire(null); memoire.clear(); if (d.erreur === 'appareils') avisConnexion = 'Cet appareil a été déconnecté. Ton compte reste ouvert sur trois appareils au maximum. Reconnecte-toi pour reprendre ici.'; throw new Refus('connexion'); }
   r.erreur = d.erreur; throw new Refus(d.erreur ?? 'serveur');
 };
 // Les pages et les quiz voyagent chiffrés avec la session : enregistrés depuis le navigateur, ils sont illisibles
 const ouvrir = async (q) => {
-  const t = await jeton(), r = await appel(q), iv = Uint8Array.from(atob(r.headers.get('x-n') ?? ''), (c) => c.charCodeAt(0));
+  const r = await appel(q), t = r.jeton, iv = Uint8Array.from(atob(r.headers.get('x-n') ?? ''), (c) => c.charCodeAt(0));
   const cle = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`hecpro.${t}`)), 'AES-CTR', false, ['decrypt']);
   return crypto.subtle.decrypt({ name: 'AES-CTR', counter: iv, length: 64 }, cle, await r.arrayBuffer());
 };
@@ -75,9 +83,9 @@ let finFete; const feter = (slug, nom, titre, texte, avant, apres) => {
 const memoire = new Map();
 const matiere = async (slug, frais = false) => { if (frais || !memoire.has(slug)) memoire.set(slug, await (await appel(`a=matiere&m=${encodeURIComponent(slug)}`)).json()); return memoire.get(slug); };
 
-const vueConnexion = () => {
+const vueConnexion = (lien) => {
   const avis = avisConnexion; avisConnexion = '';
-  app.innerHTML = `<main class="ep-entree" id="contenu"><div class="ep-entree-carte"><a class="ep-logo" href="${RACINE}" aria-label="Retour au site HEC Pro">${logo}</a><h1>Accède à tes cours</h1><form id="f1"><label for="email">L’adresse email de ton achat</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required><button class="bouton">Recevoir mon code</button></form><form id="f2" hidden><label for="code">Le code à 6 chiffres reçu par email</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]{6,7}" required><button class="bouton">Entrer</button><div class="ep-liens"><button class="lien" type="button" data-renvoi disabled></button><button class="lien" type="button" data-retour>Changer d’adresse</button></div></form><p class="etat" role="status">${avis}</p><p class="petit">Pas encore de pack ? <a href="${RACINE}formation/">Comparer les packs</a></p></div></main>`;
+  app.innerHTML = `<main class="ep-entree" id="contenu"><div class="ep-entree-carte"><a class="ep-logo" href="${RACINE}" aria-label="Retour au site HEC Pro">${logo}</a><h1>Accède à tes cours</h1><form id="f1"><label for="email">L’adresse email de ton achat</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required><button class="bouton">Recevoir mon code</button></form><form id="f2" hidden><label for="code">Le code à 6 chiffres reçu par email</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]{6,7}" required><button class="bouton">Entrer</button><div class="ep-liens"><button class="lien" type="button" data-renvoi disabled></button><button class="lien" type="button" data-retour>Changer d’adresse</button></div></form><p class="etat" role="status">${avis}</p><p class="petit">Une seule fois suffit : tu restes connecté sur cet appareil.</p><p class="petit">Pas encore de pack ? <a href="${RACINE}formation/">Comparer les packs</a></p></div></main>`;
   const f1 = app.querySelector('#f1'), f2 = app.querySelector('#f2'), etat = app.querySelector('.etat'), renvoi = f2.querySelector('[data-renvoi]');
   let email = garde('hecpro-email') ?? '', occupe = false, minuteur;
   f1.email.value = email;
@@ -96,10 +104,12 @@ const vueConnexion = () => {
   f2.addEventListener('submit', (ev) => { ev.preventDefault(); tenter(f2.querySelector('button'), async () => {
     dire('Vérification…'); const d = await fonction('connexion', { email, code: f2.code.value });
     if (!d.session) { dire(TEXTES[d.erreur] ?? 'La vérification a échoué. Réessaie dans un instant.'); f2.code.select(); return; }
-    clearInterval(minuteur); garder(d.session); if (/^#\/(merci|acheter)/.test(location.hash)) location.hash = '#/'; await afficher();
+    clearInterval(minuteur); if (session?.e !== email) { memoire.clear(); pagesLues.clear(); } garder(d.session); if (/^#\/(merci|acheter)/.test(location.hash)) location.hash = '#/'; await afficher();
   }); });
   // Le sixième chiffre valide tout seul
   f2.code.addEventListener('input', () => { if (f2.code.value.replace(/\D/g, '').length === 6) f2.requestSubmit(); });
+  // Lien reçu par email : l'adresse et le code sont déjà dedans
+  if (lien) { [email, f2.code.value] = lien; f1.email.value = email; garde('hecpro-email', email); f1.hidden = true; f2.hidden = false; attente(); f2.requestSubmit(); }
   f2.querySelector('[data-retour]').addEventListener('click', () => { clearInterval(minuteur); f2.hidden = true; f1.hidden = false; dire(''); f1.email.focus(); });
 };
 
@@ -126,12 +136,35 @@ const filtrer = (cible) => app.querySelector('[type=search]')?.addEventListener(
 });
 
 const parSection = (lecons) => lecons.reduce((a, l) => { const s = a.at(-1); s?.[0] === l.section ? s[1].push(l) : a.push([l.section, [l]]); return a; }, []);
-const FAITE = '<svg class="faite" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>';
+// Le vu : rouge tant que la leçon reste à faire, vert dès qu'elle est terminée
+const vu = (l, texte) => `<button type="button" class="rond-vu${texte === undefined ? '' : ' grand'}" data-vu="${l.id}" aria-pressed="${l.faite}" title="${l.faite ? 'Terminé' : 'Marquer comme terminé'}"${texte ? '' : ` aria-label="Terminé : ${h(l.titre)}"`}><i>${COCHE}</i>${texte ? `<span>${l.faite ? 'Terminé' : 'J’ai terminé'}</span>` : ''}</button>`;
 const info = (l) => l.genre === 'document' && l.nb_pages ? `${l.nb_pages}${n}p.` : l.genre === 'quiz' && l.meilleur != null ? `${l.meilleur}${n}%` : '';
-const ligne = (slug, l, actif, large) => `<li data-nom="${h(l.titre)}" data-genre="${l.genre}"${l.faite ? ' data-faite' : ''}><a href="#/lecon/${slug}/${l.id}"${actif ? ' aria-current="page"' : ''}>${signe(l.genre)}<span>${h(l.titre)}</span><span class="sr">${GENRE[l.genre]}${l.faite ? ', terminé' : ''}${large && l.genre === 'quiz' && l.meilleur != null ? ', meilleur résultat' : ''}</span>${large ? `<span class="info">${info(l)}</span>` : ''}${l.faite ? FAITE : ''}</a></li>`;
+const ligne = (slug, l, actif, large) => `<li data-nom="${h(l.titre)}" data-genre="${l.genre}"${l.faite ? ' data-faite' : ''}><a href="#/lecon/${slug}/${l.id}"${actif ? ' aria-current="page"' : ''}>${signe(l.genre)}<span>${h(l.titre)}</span><span class="sr">${GENRE[l.genre]}${large && l.genre === 'quiz' && l.meilleur != null ? ', meilleur résultat' : ''}</span>${large ? `<span class="info">${info(l)}</span>` : ''}</a>${vu(l)}</li>`;
+
+// L'affichage change tout de suite, le serveur suit
+const appliquerVu = (slug, d, l, fait) => {
+  const avant = l.faite; l.faite = fait; memoire.delete('accueil');
+  app.querySelectorAll(`[data-vu="${l.id}"]`).forEach((b) => { b.setAttribute('aria-pressed', fait); b.title = fait ? 'Terminé' : 'Marquer comme terminé'; const t = b.querySelector('span'); if (t) t.textContent = fait ? 'Terminé' : 'J’ai terminé'; b.classList.toggle('vient', fait && !avant); b.closest('li')?.toggleAttribute('data-faite', fait); });
+  if (app.querySelector('.ep-matiere')) compter(slug, d);
+  if (avant === fait) return; document.getElementById('fete')?.remove(); if (!fait) return;
+  const k = d.lecons.filter((x) => x.faite).length, N = d.lecons.length, chapitre = d.lecons.filter((x) => x.section === l.section);
+  if (k === N) feter(slug, d.nom, 'Matière terminée', `Tu as fait les ${N} leçons de ${h(d.nom)}. Bravo.`, (k - 1) / N, 1);
+  else if (chapitre.length > 1 && chapitre.every((x) => x.faite)) feter(slug, d.nom, 'Chapitre terminé', `${h(l.section)}, ${chapitre.length} leçons. Tu en es à ${k} sur ${N} en ${h(d.nom)}.`, (k - chapitre.length) / N, k / N);
+};
+// Deux pressions rapides partent dans l'ordre, et seule la dernière compte
+const files = new Map();
+const marquer = (slug, d, l, fait) => {
+  appliquerVu(slug, d, l, fait);
+  files.set(l.id, (files.get(l.id) ?? Promise.resolve()).then(async () => {
+    if (l.faite !== fait) return;
+    try { await appel(`a=terminer&lecon=${l.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fait }) }); }
+    catch { if (l.faite !== fait) return; appliquerVu(slug, d, l, !fait); document.getElementById('fete')?.remove(); annoncer('Ta progression n’a pas pu être enregistrée. Vérifie ta connexion.'); }
+  }));
+};
+document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-vu]'), slug = location.hash.split('/')[2], d = b && memoire.get(slug), l = d?.lecons.find((x) => x.id === +b.dataset.vu); if (l) marquer(slug, d, l, !l.faite); });
 
 const TRIS = [['', 'Tout'], ['afaire', 'À faire'], ['document', 'Documents'], ['quiz', 'Quiz'], ['video', 'Vidéos']];
-const puces = (lecons) => { const k = TRIS.filter(([t]) => !t || (t === 'afaire' ? lecons.some((l) => l.faite) && lecons.some((l) => !l.faite) : lecons.some((l) => l.genre === t) && lecons.some((l) => l.genre !== t))); return k.length > 2 ? `<div class="ep-puces" role="group" aria-label="Filtrer les leçons">${k.map(([t, nom]) => `<button type="button" data-tri="${t}" aria-pressed="${!t}">${nom}</button>`).join('')}</div>` : ''; };
+const puces = (lecons) => { const k = TRIS.filter(([t]) => !t || (t === 'afaire' ? lecons.length > 3 : lecons.some((l) => l.genre === t) && lecons.some((l) => l.genre !== t))); return k.length > 2 ? `<div class="ep-puces" role="group" aria-label="Filtrer les leçons">${k.map(([t, nom]) => `<button type="button" data-tri="${t}" aria-pressed="${!t}">${nom}</button>`).join('')}</div>` : ''; };
 const trier = () => {
   const champ = app.querySelector('[type=search]'), boutons = [...app.querySelectorAll('[data-tri]')]; let tri = ''; const details = [...app.querySelectorAll('.ep-matiere details')], ouverts = details.map((d) => d.open);
   const vide = document.createElement('p'); vide.className = 'ep-vide'; vide.hidden = true; vide.textContent = 'Aucune leçon ne correspond.'; details.at(-1)?.after(vide);
@@ -142,11 +175,15 @@ const trier = () => {
   champ?.addEventListener('input', passer); boutons.forEach((b) => b.addEventListener('click', () => { tri = b.dataset.tri; boutons.forEach((x) => x.setAttribute('aria-pressed', x === b)); passer(); }));
   details.forEach((d, i) => d.addEventListener('toggle', () => { if (!d.dataset.force) ouverts[i] = d.open; }));
 };
+const combien = (d) => { const k = d.lecons.filter((l) => l.faite).length, N = d.lecons.length; return { k, N, p: pct(k, N), texte: `${k} sur ${N} terminés (${pct(k, N)}${n}%)` }; };
+const fiche = (slug, d) => { const { k, N } = combien(d), suite = d.lecons.find((l) => !l.faite) ?? d.lecons[0], fin = k === N && k; return `${vignette(slug, N ? k / N : 0)}${suite ? `<a class="bouton" href="#/lecon/${slug}/${suite.id}">${fin ? 'Revoir le cours' : k ? 'Continuer' : 'Commencer'}</a><p>${fin ? 'Tu as terminé toutes les leçons.' : `${k ? 'Prochaine leçon' : 'Première leçon'} : ${h(suite.titre)}`}</p>${!fin && slug !== 'pack-decouverte' ? '<p class="petit">Ta figure se dessine à chaque leçon terminée.</p>' : ''}` : ''}`; };
+const compteur = (l) => { const k = l.filter((x) => x.faite).length; return `<span${k === l.length ? ' class="plein"' : ''}>${k}/${l.length}</span>`; };
+// Après un vu dans la liste, tous les comptes se mettent à jour sur place
+const compter = (slug, d) => { const c = combien(d), b = app.querySelector('.ep-matiere .barre'); b.style.setProperty('--p', c.p); b.nextElementSibling.textContent = c.texte; app.querySelector('.ep-fiche').innerHTML = fiche(slug, d); const s = parSection(d.lecons); app.querySelectorAll('.ep-matiere summary').forEach((x, i) => { x.querySelector('span').outerHTML = compteur(s[i][1]); }); };
 const vueMatiere = async (slug) => {
-  const deja = memoire.get(slug), d = deja ?? await matiere(slug), faites = d.lecons.filter((l) => l.faite).length, suite = d.lecons.find((l) => !l.faite) ?? d.lecons[0];
+  const deja = memoire.get(slug), d = deja ?? await matiere(slug), c = combien(d);
   const fermees = new Set(garde('hecpro-sections') ?? []);
-  const fin = faites === d.lecons.length && faites;
-  await poser(cadre(`<a class="ep-retour" href="#/">Mes cours</a><div class="ep-matiere"><div><header class="ep-titre"><h1>${h(d.nom)}</h1>${d.lecons.length > 12 ? '<input type="search" placeholder="Rechercher une leçon" aria-label="Rechercher une leçon">' : ''}</header><div class="barre" style="--p:${pct(faites, d.lecons.length)}"></div><p>${faites} sur ${d.lecons.length} terminés (${pct(faites, d.lecons.length)}${n}%)</p>${puces(d.lecons)}${parSection(d.lecons).map(([s, l]) => `<details data-section="${h(slug + s)}"${fermees.has(slug + s) ? '' : ' open'}><summary>${h(s)}<span${l.every((x) => x.faite) ? ' class="plein"' : ''}>${l.filter((x) => x.faite).length}/${l.length}</span></summary><ul>${l.map((x) => ligne(slug, x, false, true)).join('')}</ul></details>`).join('')}</div><div class="ep-fiche">${vignette(slug, d.lecons.length ? faites / d.lecons.length : 0)}${suite ? `<a class="bouton" href="#/lecon/${slug}/${suite.id}">${fin ? 'Revoir le cours' : faites ? 'Continuer' : 'Commencer'}</a><p>${fin ? 'Tu as terminé toutes les leçons.' : `${faites ? 'Prochaine leçon' : 'Première leçon'} : ${h(suite.titre)}`}</p>${!fin && slug !== 'pack-decouverte' ? '<p class="petit">Ta figure se dessine à chaque leçon terminée.</p>' : ''}` : ''}</div></div>`, 'cours'));
+  await poser(cadre(`<a class="ep-retour" href="#/">Mes cours</a><div class="ep-matiere"><div><header class="ep-titre"><h1>${h(d.nom)}</h1>${d.lecons.length > 12 ? '<input type="search" placeholder="Rechercher une leçon" aria-label="Rechercher une leçon">' : ''}</header><div class="barre" style="--p:${c.p}"></div><p>${c.texte}</p>${puces(d.lecons)}${parSection(d.lecons).map(([s, l]) => `<details data-section="${h(slug + s)}"${fermees.has(slug + s) ? '' : ' open'}><summary>${h(s)}${compteur(l)}</summary><ul>${l.map((x) => ligne(slug, x, false, true)).join('')}</ul></details>`).join('')}</div><div class="ep-fiche">${fiche(slug, d)}</div></div>`, 'cours'));
   trier();
   app.querySelectorAll('[data-section]').forEach((x) => x.addEventListener('toggle', () => { if (x.dataset.force) return; x.open ? fermees.delete(x.dataset.section) : fermees.add(x.dataset.section); garde('hecpro-sections', [...fermees]); }));
 };
@@ -224,32 +261,19 @@ const lireDocument = (l, zone, depart) => {
 
 // Le quiz tourne dans un cadre fermé : il ne transmet que son pourcentage final, et pas celui d'une reprise des seules erreurs.
 // Après une réponse, l'explication et le bouton suivant viennent à l'écran tout seuls
-const SUIVI = '(function(){var vu=false,reprise=false;addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("button");if(!b)return;if(/refaire/i.test(b.textContent))reprise=true;else if(/nouvelle|commencer|lancer/i.test(b.textContent))reprise=false},true);setInterval(function(){var r=document.getElementById("resultPercent")||document.getElementById("final-pct"),ok=!!r&&r.offsetParent!==null;if(ok&&!vu){var m=/[0-9]+/.exec(r.textContent);if(m&&!reprise)parent.postMessage({hecpro:"resultat",pct:+m[0]},"*");reprise=false}vu=ok},300);var suite=false,voir=function(){setTimeout(function(){var b=[].find.call(document.querySelectorAll("button"),function(x){return x.offsetParent&&/suivant|résultats/i.test(x.textContent)}),doux=matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth";if(b){var r=b.getBoundingClientRect();if(!suite&&r.bottom>innerHeight-12)scrollBy({top:r.bottom-innerHeight+28,behavior:doux})}else if(suite)scrollTo({top:0,behavior:doux});suite=!!b},140)};addEventListener("click",voir);addEventListener("keydown",voir)})()';
+const SUIVI = '(function(){var vu=false,reprise=false,res=function(){return document.getElementById("resultPercent")||document.getElementById("final-pct")};addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("button"),r=res();if(b&&r&&r.offsetParent!==null)reprise=/refaire/i.test(b.textContent)},true);setInterval(function(){var r=res(),ok=!!r&&r.offsetParent!==null;if(ok&&!vu){var m=/[0-9]+/.exec(r.textContent);if(m&&!reprise)parent.postMessage({hecpro:"resultat",pct:+m[0]},"*");reprise=false}vu=ok},300);var suite=false,voir=function(){setTimeout(function(){var b=[].find.call(document.querySelectorAll("button"),function(x){return x.offsetParent&&/suivant|résultats/i.test(x.textContent)}),doux=matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth";if(b){var r=b.getBoundingClientRect();if(!suite&&r.bottom>innerHeight-12)scrollBy({top:r.bottom-innerHeight+28,behavior:doux})}else if(suite)scrollTo({top:0,behavior:doux});suite=!!b},140)};addEventListener("click",voir);addEventListener("keydown",voir)})()';
 const vueLecon = async (slug, id, page) => {
   const d = await matiere(slug), i = d.lecons.findIndex((l) => l.id === +id), l = d.lecons[i];
   if (!l) throw new Refus('acces');
   const av = d.lecons[i - 1], ap = d.lecons[i + 1];
-  app.innerHTML = `<div class="lec"><header class="lec-haut"><a class="ep-retour" href="#/cours/${slug}">${h(d.nom)}</a><h1>${h(l.titre)}</h1><button type="button" class="bouton clair lec-plan-bouton" aria-expanded="false" aria-controls="plan">Leçons</button><button type="button" class="bouton clair" data-faite aria-pressed="${l.faite}"></button></header><nav class="lec-plan" id="plan" aria-label="Leçons de ${h(d.nom)}">${parSection(d.lecons).map(([s, x]) => `<h2>${h(s)}</h2><ul>${x.map((y) => ligne(slug, y, y.id === l.id)).join('')}</ul>`).join('')}</nav><main class="lec-zone" id="contenu" tabindex="-1"><div class="lec-contenu genre-${l.genre}"></div><div class="lec-suite">${av ? `<a class="bouton clair" href="#/lecon/${slug}/${av.id}">Précédent</a>` : '<span></span>'}<button type="button" class="bouton" data-suite>${ap ? 'Terminer et continuer' : 'Terminer le cours'}</button></div></main></div>`;
-  const plan = app.querySelector('.lec-plan'), boutonPlan = app.querySelector('.lec-plan-bouton'), b = app.querySelector('[data-faite]'), zone = app.querySelector('.lec-contenu');
+  app.innerHTML = `<div class="lec"><header class="lec-haut"><a class="ep-retour" href="#/cours/${slug}">${h(d.nom)}</a><h1>${h(l.titre)}</h1><button type="button" class="bouton clair lec-plan-bouton" aria-expanded="false" aria-controls="plan">Leçons</button>${vu(l, '')}</header><nav class="lec-plan" id="plan" aria-label="Leçons de ${h(d.nom)}">${parSection(d.lecons).map(([s, x]) => `<h2>${h(s)}</h2><ul>${x.map((y) => ligne(slug, y, y.id === l.id)).join('')}</ul>`).join('')}</nav><main class="lec-zone" id="contenu" tabindex="-1"><div class="lec-contenu genre-${l.genre}"></div><div class="lec-suite">${av ? `<a class="bouton clair" href="#/lecon/${slug}/${av.id}">Précédent</a>` : '<span></span>'}${vu(l, true)}<a class="bouton" data-suite href="#/${ap ? `lecon/${slug}/${ap.id}` : `cours/${slug}`}">${ap ? 'Suivant' : 'Retour au cours'}</a></div></main></div>`;
+  const plan = app.querySelector('.lec-plan'), boutonPlan = app.querySelector('.lec-plan-bouton'), zone = app.querySelector('.lec-contenu');
   const actif = plan.querySelector('[aria-current]'); if (actif) plan.scrollTop = actif.offsetTop - plan.clientHeight / 2;
   scrollTo({ top: 0, behavior: 'instant' }); document.title = `${l.titre} | HEC Pro`;
   const montrerPlan = (o) => { plan.classList.toggle('ouvert', o); boutonPlan.setAttribute('aria-expanded', o); if (o && actif) { plan.scrollTop = actif.offsetTop - plan.clientHeight / 2; actif.focus({ preventScroll: true }); } };
   boutonPlan.addEventListener('click', () => montrerPlan(!plan.classList.contains('ouvert')));
   app.querySelector('.lec-zone').addEventListener('pointerdown', () => montrerPlan(false));
   plan.addEventListener('keydown', (e) => { if (e.key === 'Escape') { montrerPlan(false); boutonPlan.focus(); } });
-  const etatFaite = () => { b.innerHTML = l.faite ? 'Terminé' : '<span class="long">Marquer comme terminé</span><span class="court" aria-hidden="true">Terminer</span>'; b.setAttribute('aria-pressed', l.faite); };
-  etatFaite();
-  const avancer = (fait) => {
-    const plein = l.faite === fait; l.faite = fait; memoire.delete('accueil'); if (b.isConnected) etatFaite(); if (plein) return;
-    const t = plan.querySelector('[aria-current]'); if (t) { t.querySelector('.faite')?.remove(); if (fait) t.insertAdjacentHTML('beforeend', FAITE); }
-    if (!fait) return; const k = d.lecons.filter((x) => x.faite).length, N = d.lecons.length, chapitre = d.lecons.filter((x) => x.section === l.section);
-    if (k === N) feter(slug, d.nom, 'Matière terminée', `Tu as fait les ${N} leçons de ${h(d.nom)}. Bravo.`, (k - 1) / N, 1);
-    else if (chapitre.length > 1 && chapitre.every((x) => x.faite)) feter(slug, d.nom, 'Chapitre terminé', `${h(l.section)}, ${chapitre.length} leçons. Tu en es à ${k} sur ${N} en ${h(d.nom)}.`, (k - chapitre.length) / N, k / N);
-  };
-  // L'affichage change tout de suite, le serveur suit
-  const marquer = async (fait) => { const avant = l.faite; avancer(fait); try { await appel(`a=terminer&lecon=${l.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fait }) }); } catch { avancer(avant); document.getElementById('fete')?.remove(); annoncer('Ta progression n’a pas pu être enregistrée. Vérifie ta connexion.'); } };
-  b.addEventListener('click', () => marquer(!l.faite));
-  app.querySelector('[data-suite]').addEventListener('click', () => { if (!l.faite) marquer(true); location.hash = ap ? `#/lecon/${slug}/${ap.id}` : `#/cours/${slug}`; });
   if (l.genre === 'quiz') {
     zone.innerHTML = '<p class="ep-charge">Chargement du quiz…</p>';
     const garni = '<style>[hidden]{display:none!important}html{-webkit-user-select:none;user-select:none}@media print{html{display:none!important}}</style><script>addEventListener("contextmenu",function(e){e.preventDefault()});addEventListener("copy",function(e){e.preventDefault()});' + SUIVI + '<\/script>';
@@ -258,8 +282,8 @@ const vueLecon = async (slug, id, page) => {
     f.setAttribute('sandbox', 'allow-scripts'); f.title = l.titre; f.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + garni) : garni + html; zone.replaceChildren(f); zone.insertAdjacentHTML('beforeend', signature());
     const recevoir = async (e) => {
       const p = e.data?.pct; if (e.source !== f.contentWindow || e.data?.hecpro !== 'resultat' || !Number.isInteger(p) || p < 0 || p > 100) return;
-      const avant = l.meilleur; avancer(true);
-      try { const r = await (await appel(`a=resultat&lecon=${l.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pct: p }) })).json(); l.meilleur = r.meilleur; if (b.isConnected) annoncer(avant == null ? `Résultat enregistré : ${p}${n}%.` : p > avant ? `${p}${n}%, ton meilleur résultat sur ce quiz.` : `${p}${n}%. Ton meilleur reste ${r.meilleur}${n}%.`); } catch { annoncer('Ton résultat n’a pas pu être enregistré. Vérifie ta connexion.'); }
+      const avant = l.meilleur; appliquerVu(slug, d, l, true);
+      try { const r = await (await appel(`a=resultat&lecon=${l.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pct: p }) })).json(); l.meilleur = r.meilleur; if (zone.isConnected) annoncer(avant == null ? `Résultat enregistré : ${p}${n}%.` : p > avant ? `${p}${n}%, ton meilleur résultat sur ce quiz.` : `${p}${n}%. Ton meilleur reste ${r.meilleur}${n}%.`); } catch { annoncer('Ton résultat n’a pas pu être enregistré. Vérifie ta connexion.'); }
     };
     addEventListener('message', recevoir); arret = () => removeEventListener('message', recevoir);
   } else if (l.genre === 'video') {
@@ -328,6 +352,7 @@ const afficher = async () => {
   try {
     if (vue === 'acheter') return await vueAcheter(a, b);
     if (vue === 'merci') return vueMerci();
+    if (vue === 'entrer') { const lien = [a, b].map((x) => decodeURIComponent(x ?? '')); history.replaceState(null, '', '#/'); return await jeton() && session?.e === lien[0] ? afficher() : vueConnexion(lien); }
     if (!await jeton()) return vueConnexion();
     // Le squelette n'apparaît que si le serveur met plus d'un instant à répondre
     if (!(vue === 'cours' || vue === 'lecon' ? memoire.has(a) : memoire.has('accueil'))) patience = setTimeout(() => { if (moi === passage) attente(vue); }, app.firstElementChild?.matches('.ep,.lec') ? 180 : 0);

@@ -37,8 +37,14 @@ Pour ouvrir les ventes :
 3. Donne l'accès aux étudiants qui ont déjà acheté.
 4. Fais pointer ton domaine vers ce site, puis renseigne `siteUrl`, `domaineGithubPages` et `hebergeur` dans `config.json`. Tant que `siteUrl` est une adresse github.io, les moteurs de recherche n'indexent pas le site.
 
+### Connexion
+
+- L'étudiant reste connecté : la session se prolonge toute seule (`renouveler` dans `src/espace/espace.js`). Seules une déconnexion volontaire, trois appareils plus récents ou une session supprimée côté serveur la ferment. Une panne ou une coupure ne déconnecte pas.
+- L'email de connexion contient un code et un bouton (`#/entrer/<email>/<code>`), valables dix minutes et une seule fois.
+
 ### Progression
 
+- Le vu (`data-vu`) est rouge tant que la leçon reste à faire et vert dès qu'elle est terminée. Il est le même en haut, en bas et dans les listes.
 - La figure de chaque matière se dessine à mesure que l'étudiant termine ses leçons (`trace` et `feter` dans `src/espace/espace.js`).
 - La page d'accueil montre les jours étudiés de la semaine, la série de jours et six étapes. Le serveur les calcule (fonction SQL `ep_rythme`), à l'heure suisse.
 - Un quiz terminé envoie son pourcentage. Seul le meilleur est gardé (table `ep_resultats`). Refaire ses seules erreurs ne compte pas.
