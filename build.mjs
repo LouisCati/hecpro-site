@@ -9,7 +9,7 @@ import { figure } from './src/figures.mjs';
 const ICI = dirname(fileURLToPath(import.meta.url));
 const C = JSON.parse(readFileSync(join(ICI, 'config.json'), 'utf8'));
 const OUT = join(ICI, 'docs');
-const SITE = C.siteUrl.replace(/\/$/, ''), SHOP = C.boutiqueUrl.replace(/\/$/, '');
+const SITE = C.siteUrl.replace(/\/$/, ''), PROVISOIRE = /\.github\.io/.test(SITE);
 const WA = `https://wa.me/${C.whatsapp.numero}`;
 const WA_OFFRE = `${WA}?text=${encodeURIComponent('Hello ! J’aimerais obtenir mon accès gratuit au cours de micro.')}`;
 const WA_SALUT = `${WA}?text=${encodeURIComponent('Hello ! J’ai une question sur HECPro.')}`;
@@ -19,9 +19,7 @@ const totalLecons = matieres.reduce((s, m) => s + m.lecons, 0);
 const parMatiere = Math.ceil(elite.prix / matieres.length);
 const pagesDecouverte = packDecouverte.reduce((t, [, , p]) => t + p, 0);
 const offreSur = (slug) => C.offreGratuite.active && C.offreGratuite.matiere === slug;
-// Tant que espaceActif vaut false, les achats passent par Podia. connexionInterne envoie déjà la connexion sur notre espace
-const achat = (slug) => C.espaceActif ? `@@R@@espace/#/acheter/${slug}` : `${SHOP}/${slug}/buy`;
-const COMPTE = C.espaceActif || C.connexionInterne ? '@@R@@espace/' : `${SHOP}/account/sessions/new`;
+const achat = (slug) => `@@R@@espace/#/acheter/${slug}`, COMPTE = '@@R@@espace/';
 const logoTxt = readFileSync(join(ICI, 'src/assets/logo.path.txt'), 'utf8').split('\n');
 const [lw, lh] = logoTxt[0].split(' ');
 const logo = `<svg class="logo" viewBox="0 0 ${lw} ${lh}" role="img" aria-label="HEC Pro"><path fill="currentColor" fill-rule="evenodd" d="${logoTxt[1]}"/></svg>`;
@@ -52,7 +50,7 @@ function page({ chemin, titre, desc, corps, actif = '', ld = [], classe = '', ba
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${titre}${chemin ? ' | HEC Pro' : ''}</title>
 <meta name="description" content="${desc}">
-<link rel="canonical" href="${url}">
+<link rel="canonical" href="${url}">${PROVISOIRE ? '\n<meta name="robots" content="noindex">' : ''}
 <meta property="og:type" content="website"><meta property="og:site_name" content="HEC Pro"><meta property="og:locale" content="fr_CH">
 <meta property="og:title" content="${titre}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url}">
 <meta property="og:image" content="${SITE}/assets/partage.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -64,7 +62,7 @@ function page({ chemin, titre, desc, corps, actif = '', ld = [], classe = '', ba
 <link rel="modulepreload" href="${r}assets/figures.js?v=${V}">
 <link rel="stylesheet" href="${r}assets/style.css?v=${V}">
 <script type="application/ld+json">${JSON.stringify(graph)}</script>
-<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/*/buy"}},{"not":{"href_matches":"/*/espace/*"}}]},"eagerness":"moderate"}]}</script>
+<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/*/espace/*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body class="${classe}">
 <a class="saut" href="#contenu">Aller au contenu</a>
@@ -120,7 +118,7 @@ const fiches = (r) => `<div class="apercu">${[[1, 'Première page d’une fiche 
 const offre = () => C.offreGratuite.active ? `<section class="cadre-page"><div class="encadre ambre offre"><h2>Toute la microéconomie, gratuite</h2><div><p>Plus de 400 questions d’entraînement, des fiches de révision, des exercices corrigés et des anciens examens corrigés en vidéo par des assistants. Accède à l’intégralité du cours, sans engagement.</p><a class="bouton" href="${WA_OFFRE}" ${ext}>Obtenir mon accès gratuit sur WhatsApp</a></div></div></section>` : '';
 const nouvelles = () => `<section class="cadre-page section nouvelles"><div><h2>Reste informé</h2><p>Reçois les nouveautés et les offres HEC Pro par email. Tu te désinscris quand tu veux.</p></div><form data-nouvelles><label for="nl">Ton adresse email</label><div><input id="nl" name="email" type="email" autocomplete="email" required><button class="bouton">Recevoir</button></div><input class="sr" name="site" tabindex="-1" autocomplete="off" aria-hidden="true"><p role="status"></p></form></section>`;
 const appel = (r) => `<section class="bande"><div class="cadre-page bande-ligne"><div><h2>Arrive aux examens avec une préparation déjà construite.</h2><p>7 matières, ${totalLecons} leçons, accès immédiat. Satisfait ou remboursé sous 24 heures.</p></div><div class="bande-achat">${prix(elite, totalSepare)}<a class="bouton" href="${achat('pack-elite')}" rel="nofollow">Obtenir le Pack Elite</a></div></div></section>`;
-const barreAchat = (nom, p, href, texte) => `<div class="barre-achat"><span><strong>${nom}</strong>${p}</span><a class="bouton" href="${href}"${href.startsWith(SHOP) ? ' rel="nofollow"' : ` ${ext}`}>${texte}</a></div>`;
+const barreAchat = (nom, p, href, texte) => `<div class="barre-achat"><span><strong>${nom}</strong>${p}</span><a class="bouton" href="${href}"${href.startsWith('http') ? ` ${ext}` : ' rel="nofollow"'}>${texte}</a></div>`;
 const ldProduit = (nom, desc, p, chemin) => ({ '@type': 'Product', name: nom, description: desc, brand: { '@type': 'Brand', name: 'HEC Pro' }, image: `${SITE}/assets/partage.jpg`, offers: { '@type': 'Offer', price: p, priceCurrency: 'CHF', availability: 'https://schema.org/InStock', url: `${SITE}/${chemin}/` } });
 const ldFaq = (l) => ({ '@type': 'FAQPage', mainEntity: l.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
 
@@ -248,23 +246,16 @@ writeFileSync(join(OUT, 'espace/index.html'), `<!doctype html>
 <html lang="fr-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mes cours | HEC Pro</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0abab5">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://whenzhbcmlwuzolmnbjp.supabase.co; frame-src https://drive.google.com; base-uri 'none'; form-action 'self'">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/style.css?v=${V}"><link rel="stylesheet" href="../assets/espace.css?v=${V}"></head>
-<body class="espace" data-racine="../" data-aide="${WA_SALUT}"><template id="logo">${logo}</template><a class="saut" href="#contenu">Aller au contenu</a><div id="app"></div><noscript><p class="ep-charge">Active JavaScript pour ouvrir tes cours.</p></noscript><script type="module" src="../assets/espace.js?v=${V}"></script></body></html>`);
+<body class="espace" data-racine="../" data-aide="${WA_SALUT}" data-packs="${JSON.stringify(Object.fromEntries([['pack-elite', ['Pack Elite', elite.prix]], ['pack-decouverte', ['Pack Découverte', dec.prix]], ...matieres.map((m) => [m.slug, [m.nom, m.prix]])])).replace(/"/g, '&quot;')}"><template id="logo">${logo}</template><a class="saut" href="#contenu">Aller au contenu</a><div id="app"></div><noscript><p class="ep-charge">Active JavaScript pour ouvrir tes cours.</p></noscript><script type="module" src="../assets/espace.js?v=${V}"></script></body></html>`);
 
 // ───────── Redirections, 404, sitemap
 const redirige = (chemin, vers) => { mkdirSync(join(OUT, chemin), { recursive: true }); writeFileSync(join(OUT, chemin, 'index.html'), `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=${vers}"><title>Redirection</title><p><a href="${vers}">Continuer</a></p></html>`); };
 redirige('5e03136e-d781-4c58-a356-1863f514d574', '../avis/');
-if (C.espaceActif) {
-  redirige('account/sessions/new', '../../../espace/');
-  redirige('p/products', '../../espace/');
-  redirige('p/join', '../../espace/');
-  redirige('checkout/cart', '../../formation/');
-  for (const s of ['pack-elite', 'pack-decouverte', ...matieres.map((m) => m.slug)]) redirige(`${s}/buy`, `../../espace/#/acheter/${s}`);
-} else if (SHOP !== SITE) {
-  redirige('account/sessions/new', C.connexionInterne ? '../../../espace/' : `${SHOP}/account/sessions/new`);
-  redirige('checkout/cart', `${SHOP}/checkout/cart`);
-  redirige('p/join', `${SHOP}/p/join`);
-  for (const s of ['pack-elite', 'pack-decouverte', ...matieres.map((m) => m.slug)]) redirige(`${s}/buy`, achat(s));
-}
+redirige('account/sessions/new', '../../../espace/');
+redirige('p/products', '../../espace/');
+redirige('p/join', '../../espace/');
+redirige('checkout/cart', '../../formation/');
+for (const s of ['pack-elite', 'pack-decouverte', ...matieres.map((m) => m.slug)]) redirige(`${s}/buy`, `../../espace/#/acheter/${s}`);
 writeFileSync(join(OUT, '404.html'), typo(`<!doctype html><html lang="fr-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Page introuvable | HEC Pro</title><style>body{margin:0;min-height:100vh;display:grid;place-content:center;padding:2rem;background:#0abab5;color:#07363a;font:1.1rem/1.5 system-ui,sans-serif}h1{font:600 2.6rem/1.1 Georgia,serif;margin:0 0 .5rem}a{color:inherit}</style></head><body><h1>Cette page n’existe pas.</h1><p>Elle a peut-être changé d’adresse. <a href="${SITE}/">Retourne à l’accueil</a> ou <a href="${SITE}/formation/">compare les packs</a>.</p></body></html>`));
 const jour = new Date().toISOString().slice(0, 10);
 writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `<url><loc>${SITE}/${p ? p + "/" : ""}</loc><lastmod>${jour}</lastmod></url>`).join('\n')}\n</urlset>\n`);
@@ -275,4 +266,4 @@ if (C.domaineGithubPages) writeFileSync(join(OUT, 'CNAME'), C.domaineGithubPages
 console.log(`${pages.length} pages générées dans docs/`);
 const manque = Object.entries(C.exploitant).filter(([, v]) => !v).map(([k]) => k);
 if (manque.length) console.warn(`À compléter dans config.json > exploitant : ${manque.join(', ')}`);
-if (SHOP === SITE) console.warn('boutiqueUrl et siteUrl sont identiques : normal tant que hecpro.ch pointe sur Podia. À changer avant de basculer le domaine.');
+if (PROVISOIRE) console.warn('siteUrl est encore une adresse provisoire : les moteurs de recherche n’indexent pas le site. Mets ton domaine dans config.json quand il pointe ici.');

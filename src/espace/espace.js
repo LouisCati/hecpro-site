@@ -201,11 +201,47 @@ const vueLecon = async (slug, id, page) => {
   } else arret = lireDocument(l, zone, page ? +page : undefined);
 };
 
-const vueAcheter = async (slug) => {
-  app.innerHTML = `<main class="ep-entree" id="contenu"><div class="ep-entree-carte">${message('Un instant', 'On ouvre la page de paiement.')}</div></main>`;
-  const r = await fonction('paiement', { produit: slug });
-  if (r.url?.startsWith('https://checkout.stripe.com/')) location.assign(r.url);
-  else app.querySelector('.ep-entree-carte').innerHTML = message('Le paiement n’est pas encore ouvert ici', 'Reviens sur la page du pack pour l’acheter.', `<a class="bouton" href="${RACINE}formation/">Voir les packs</a>`);
+// La commande : résumé, code de réduction, puis paiement ou ouverture immédiate si tout est offert
+const PACKS = JSON.parse(document.body.dataset.packs);
+const vueAcheter = async (slug, codeLien = '') => {
+  if (!PACKS[slug]) { location.replace(`${RACINE}formation/`); return; }
+  const c = { nom: PACKS[slug][0], prix: PACKS[slug][1], pourcent: 0, total: PACKS[slug][1], carte: true, code: '' }, chf = (v) => `${Number.isInteger(v) ? v : v.toFixed(2)}${n}CHF`;
+  document.title = `${c.nom}, ta commande | HEC Pro`;
+  app.innerHTML = `<main class="ep-entree" id="contenu"><div class="ep-entree-carte commande"><a class="ep-logo" href="${RACINE}" aria-label="Retour au site HEC Pro">${logo}</a><h1>Ta commande</h1><dl class="commande-lignes"></dl><form id="fc"><label for="reduc">Code de réduction</label><div class="commande-code"><input id="reduc" name="reduc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"><button class="bouton clair">Appliquer</button></div><p class="etat" role="status"></p></form><form id="fa"><label for="email">Ton adresse email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required><p class="petit">Tu te connecteras à tes cours avec cette adresse.</p><button class="bouton"></button><p class="etat" role="status"></p></form><p class="petit">En continuant, tu acceptes les <a href="${RACINE}terms/">conditions générales</a>. Satisfait ou remboursé sous 24${n}heures.</p><p class="petit"><a href="${RACINE}${slug}/">Revenir à la page du produit</a></p></div></main>`;
+  const fc = app.querySelector('#fc'), fa = app.querySelector('#fa'), dire = (f, html) => { f.querySelector('.etat').innerHTML = html; }, payer = fa.querySelector('button');
+  const ecrisNous = () => `${AIDE.split('?')[0]}?text=${encodeURIComponent(`Hello ! Je voudrais commander : ${c.nom} (${c.total} CHF${c.code ? `, code ${c.code}` : ''}).`)}`;
+  const montrer = () => {
+    app.querySelector('.commande-lignes').innerHTML = `<div><dt>${h(c.nom)}</dt><dd>${chf(c.prix)}</dd></div>${c.pourcent ? `<div class="moins"><dt>Code ${h(c.code)}</dt><dd>−${c.pourcent}${n}%</dd></div>` : ''}<div class="total"><dt>Total</dt><dd>${chf(c.total)}</dd></div>`;
+    payer.textContent = !c.total ? 'Ouvrir mon pack' : c.carte ? `Payer ${chf(c.total)}` : 'Commander sur WhatsApp';
+    fa.email.required = !c.total || c.carte;
+  };
+  const REFUS = { code: 'Ce code n’est pas valable pour ce pack. Vérifie les lettres et les chiffres.', essais: 'Trop d’essais. Réessaie dans une heure.', adresse: 'Cette adresse email n’est pas valide. Vérifie-la.', produit: 'Ce pack n’est plus en vente.' }, PANNE = 'Le serveur n’a pas répondu. Vérifie ton internet, puis réessaie.';
+  const apercu = async (code) => {
+    const d = await fonction('paiement', { action: 'apercu', produit: slug, code, email: fa.email.value });
+    if (!fc.isConnected) return false;
+    if (!d.ok) { if (code) dire(fc, REFUS[d.erreur] ?? PANNE); return false; }
+    Object.assign(c, { nom: d.nom, prix: d.prix, pourcent: d.pourcent, total: d.total, carte: d.carte, code: d.pourcent ? code : '' }); montrer(); return true;
+  };
+  const occuper = async (b, f, z) => { if (b.disabled) return; b.disabled = true; try { await f(); } catch { if (z.isConnected) dire(z, PANNE); } finally { b.disabled = false; } };
+  fa.email.value = session?.e ?? garde('hecpro-email') ?? ''; montrer();
+  const appliquer = () => occuper(fc.querySelector('button'), async () => {
+    const code = fc.reduc.value.trim().toUpperCase(); fc.reduc.value = code; if (!code) { if (c.code) { dire(fc, ''); await apercu(''); } return; }
+    dire(fc, 'Vérification…'); if (await apercu(code)) { dire(fc, c.total ? `Code appliqué, moins ${c.pourcent}${n}%.` : 'Code appliqué, tu n’as rien à payer.'); if (!fa.email.value) fa.email.focus(); }
+  }, fc);
+  fc.addEventListener('submit', (ev) => { ev.preventDefault(); appliquer(); });
+  fa.addEventListener('submit', (ev) => { ev.preventDefault(); occuper(payer, async () => {
+    // Un code tapé mais pas encore appliqué compte aussi
+    const tape = fc.reduc.value.trim().toUpperCase(); if (tape && tape !== c.code) { await appliquer(); return; }
+    if (c.total && !c.carte) { location.assign(ecrisNous()); return; }
+    const email = fa.email.value.trim().toLowerCase(); dire(fa, c.total ? 'On ouvre la page de paiement…' : 'On ouvre ton pack…');
+    const d = await fonction('paiement', { produit: slug, code: c.code, email }); if (!fa.isConnected) return;
+    if (d.url?.startsWith('https://checkout.stripe.com/')) { garde('hecpro-email', email); location.assign(d.url); return; }
+    if (!d.ouvert) { dire(fa, d.erreur === 'paiement' || d.erreur === 'stripe' ? `Le paiement par carte n’est pas disponible pour l’instant. <a href="${ecrisNous()}" rel="noopener">Commande sur WhatsApp</a>.` : REFUS[d.erreur] ?? PANNE); return; }
+    garde('hecpro-email', email); memoire.clear();
+    if (d.session && session?.e !== email) { pagesLues.clear(); garder(d.session); }
+    if (session?.e === email) { location.hash = '#/'; annoncer(`${c.nom} est ouvert. Bonne lecture !`); } else { avisConnexion = `${h(c.nom)} est ouvert. Connecte-toi avec cette adresse pour commencer.`; location.hash = '#/'; }
+  }, fa); });
+  if (codeLien) { fc.reduc.value = decodeURIComponent(codeLien); await appliquer(); } else await apercu('').catch(() => {});
 };
 const vueMerci = () => { app.innerHTML = `<main class="ep-entree" id="contenu"><div class="ep-entree-carte">${message('Merci, ton pack est ouvert', 'Connecte-toi avec l’adresse email que tu viens d’utiliser pour payer.', '<a class="bouton" href="#/">Accéder à mes cours</a>')}</div></main>`; };
 
@@ -223,7 +259,7 @@ const afficher = async () => {
   const [, vue, a, b, c] = location.hash.split('/'); document.title = 'Mes cours | HEC Pro';
   let patience;
   try {
-    if (vue === 'acheter') return await vueAcheter(a);
+    if (vue === 'acheter') return await vueAcheter(a, b);
     if (vue === 'merci') return vueMerci();
     if (!await jeton()) return vueConnexion();
     // Le squelette n'apparaît que si le serveur met plus d'un instant à répondre

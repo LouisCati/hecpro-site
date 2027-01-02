@@ -1,6 +1,6 @@
 # Site HEC Pro
 
-Site vitrine de [hecpro.ch](https://www.hecpro.ch), en HTML statique. Il remplace les pages publiques de Podia. La connexion et les cours passent par l'espace étudiant. Les achats restent sur Podia jusqu'au branchement de Stripe.
+Site de HEC Pro, en HTML statique. La commande, la connexion et les cours passent par l'espace étudiant, dans `/espace/`.
 
 ## Modifier le site
 
@@ -26,19 +26,20 @@ Le site complet est régénéré dans `docs/`. Il n'y a rien à installer à par
 
 **Autre hébergeur** : envoie le contenu de `docs/` par FTP. Les liens sont relatifs, le site fonctionne aussi dans un sous-dossier.
 
-## Passer de Podia à l'espace étudiant
+## L'espace étudiant
 
-L'espace étudiant est à l'adresse `/espace/`. Cette page ne contient aucun cours : tout vient du serveur, après connexion et vérification de l'achat.
+La page `/espace/` ne contient aucun cours : tout vient du serveur, après connexion et vérification de l'achat.
 
-Tant que `espaceActif` vaut `false` dans `config.json`, les boutons d'achat mènent à Podia. La connexion passe par notre espace dès que `connexionInterne` vaut `true`. Pour basculer :
+Pour ouvrir les ventes :
 
-1. Ajoute les clés Stripe et Resend dans Supabase (Edge Functions, Secrets) : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`. Les codes partent de `connexion@hecpro.ch` : vérifie ce domaine dans un compte Resend réservé à HEC Pro. `EMAIL_EXPEDITEUR` permet de choisir une autre adresse hecpro.ch.
-2. Fais un achat test et vérifie que le cours s'ouvre.
-3. Donne l'accès aux étudiants qui ont déjà acheté sur Podia.
-4. Mets `"espaceActif": true`, lance `node build.mjs` et publie.
-5. Fais pointer `www.hecpro.ch` vers ce site, puis renseigne `domaineGithubPages` et `hebergeur` dans `config.json`.
+1. Ajoute les clés Stripe et Resend dans Supabase (Edge Functions, Secrets) : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`. Les codes de connexion partent de `connexion@hecpro.ch` : vérifie ce domaine dans un compte Resend réservé à HEC Pro. `EMAIL_EXPEDITEUR` permet de choisir une autre adresse hecpro.ch.
+2. Fais un achat test et vérifie que le cours s'ouvre. Sans clé Stripe, la page de commande propose de commander sur WhatsApp.
+3. Donne l'accès aux étudiants qui ont déjà acheté.
+4. Fais pointer ton domaine vers ce site, puis renseigne `siteUrl`, `domaineGithubPages` et `hebergeur` dans `config.json`. Tant que `siteUrl` est une adresse github.io, les moteurs de recherche n'indexent pas le site.
 
-Les anciennes adresses de Podia (connexion, panier, produits, achat) redirigent alors vers le nouveau site.
+## Codes de réduction
+
+Les codes sont dans la table `ep_reductions` de Supabase : pourcentage, produits, nombre de personnes, date de fin. `actif` à `false` ferme un code. Un code à 100 % ouvre le pack sans paiement. N'écris jamais un code dans ce dépôt, il est public.
 
 ## Protection des cours
 
