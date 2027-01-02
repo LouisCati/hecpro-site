@@ -49,7 +49,7 @@ function page({ chemin, titre, desc, corps, actif = '', ld = [], classe = '', ba
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${titre}${chemin ? ' | HEC Pro' : ''}</title>
-<meta name="description" content="${desc}">
+<meta name="description" content="${desc.length > 170 ? desc.slice(0, desc.lastIndexOf('. ', 168) + 1) : desc}">
 <link rel="canonical" href="${url}">${PROVISOIRE ? '\n<meta name="robots" content="noindex">' : ''}
 <meta property="og:type" content="website"><meta property="og:site_name" content="HEC Pro"><meta property="og:locale" content="fr_CH">
 <meta property="og:title" content="${titre}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url}">
@@ -244,7 +244,7 @@ page({ chemin: 'privacy', titre: 'Politique de confidentialité', desc: 'Quelles
 mkdirSync(join(OUT, 'espace'), { recursive: true });
 writeFileSync(join(OUT, 'espace/index.html'), `<!doctype html>
 <html lang="fr-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mes cours | HEC Pro</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0abab5">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://whenzhbcmlwuzolmnbjp.supabase.co; frame-src https://drive.google.com; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://whenzhbcmlwuzolmnbjp.supabase.co; connect-src https://whenzhbcmlwuzolmnbjp.supabase.co; frame-src https://drive.google.com; base-uri 'none'; form-action 'self'">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/style.css?v=${V}"><link rel="stylesheet" href="../assets/espace.css?v=${V}"></head>
 <body class="espace" data-racine="../" data-aide="${WA_SALUT}" data-packs="${JSON.stringify(Object.fromEntries([['pack-elite', ['Pack Elite', elite.prix]], ['pack-decouverte', ['Pack Découverte', dec.prix]], ...matieres.map((m) => [m.slug, [m.nom, m.prix]])])).replace(/"/g, '&quot;')}"><template id="logo">${logo}</template><a class="saut" href="#contenu">Aller au contenu</a><div id="app"></div><noscript><p class="ep-charge">Active JavaScript pour ouvrir tes cours.</p></noscript><script type="module" src="../assets/espace.js?v=${V}"></script></body></html>`);
 

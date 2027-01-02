@@ -45,10 +45,11 @@ Les codes sont dans la table `ep_reductions` de Supabase : pourcentage, produits
 
 - Code à 6 chiffres valable dix minutes, cinq essais, une seule utilisation.
 - Trois appareils au maximum par compte. Un quatrième ferme le plus ancien.
-- Chaque page est vérifiée, chiffrée avec la session, puis affichée avec l'email de l'étudiant et la date.
+- Chaque page est vérifiée, chiffrée avec la session, puis affichée avec l'email de l'étudiant en petit, en bas de page, et une marque presque invisible qui ressort en forçant le contraste.
+- La page se masque quand on appuie sur une touche de capture ou quand une autre fenêtre passe devant. Le navigateur refuse d'exporter les pages dessinées.
 - Pas de téléchargement, d'impression, de copie ni de clic droit. 60 pages par minute et 900 par jour au maximum.
 
-Aucun site ne peut empêcher une photo de l'écran. Le nom affiché sur chaque page permet d'en retrouver l'origine.
+Aucun site ne peut empêcher une capture sur téléphone ni une photo de l'écran. La marque permet d'en retrouver l'origine.
 
 ## À ne jamais mettre dans ce dépôt
 

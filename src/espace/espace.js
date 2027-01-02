@@ -110,10 +110,19 @@ const vueMatiere = async (slug) => {
   app.querySelectorAll('[data-section]').forEach((x) => x.addEventListener('toggle', () => { if (app.querySelector('[type=search]')?.value) return; x.open ? fermees.delete(x.dataset.section) : fermees.add(x.dataset.section); garde('hecpro-sections', [...fermees]); }));
 };
 
-// Chaque page arrive comme une image, redessinée avec l'adresse de l'étudiant par-dessus
+// Chaque page arrive comme une image. L'adresse de l'étudiant figure une fois, en petit, en bas de page.
+// Le reste de la marque est trop pâle pour gêner la lecture, mais ressort quand on force le contraste d'une copie.
 const marque = () => `${session?.e ?? ''}  ${new Date().toLocaleDateString('fr-CH')}`;
-const filigrane = (c, x) => { const t = marque(), f = Math.round(c.width / 44); x.save(); x.globalAlpha = .11; x.fillStyle = '#07363a'; x.font = `600 ${f}px Figtree,sans-serif`; x.translate(c.width / 2, c.height / 2); x.rotate(-.5); const pas = x.measureText(t).width + f * 3, R = Math.hypot(c.width, c.height) / 2; for (let y = -R, i = 0; y < R; y += f * 8, i++) for (let X = -R - (i % 2) * pas / 2; X < R; X += pas) x.fillText(t, X, y); x.restore(); };
-const voile = () => `<div class="lec-voile" aria-hidden="true" style="background-image:url(&quot;data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='460' height='210'><text x='10' y='170' transform='rotate(-22 10 170)' font-family='sans-serif' font-size='17' font-weight='600' fill='#8aa' fill-opacity='.22'>${h(marque())}</text></svg>`).replace(/'/g, '%27')}&quot;)"></div>`;
+const filigrane = (c, x) => {
+  const t = marque(), W = c.width, H = c.height; x.save(); x.fillStyle = '#07363a';
+  x.globalAlpha = .42; x.textAlign = 'right'; x.font = `500 ${Math.round(W / 96)}px Figtree,sans-serif`; x.fillText(t, W * .965, H - W * .012); x.textAlign = 'left';
+  const f = Math.round(W / 22); x.globalAlpha = .011; x.font = `700 ${f}px Figtree,sans-serif`; x.translate(W / 2, H / 2); x.rotate(-.5); const pas = x.measureText(t).width + f * 2, R = Math.hypot(W, H) / 2;
+  for (let y = -R, i = 0; y < R; y += f * 4, i++) for (let X = -R - (i % 2) * pas / 2; X < R; X += pas) x.fillText(t, X, y);
+  x.restore();
+};
+// Un point venu d'un autre domaine verrouille la page dessinée : le navigateur refuse alors de l'exporter en image
+let verrou; const verrouiller = () => verrou ??= new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `${SB}/functions/v1/espace?a=point`; });
+const signature = () => `<p class="lec-marque" aria-hidden="true">${h(marque())}</p>`;
 let arret = () => {};
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -148,7 +157,7 @@ const lireDocument = (l, zone, depart) => {
     for (let essai = 0; vivant && essai < 6; essai++) {
       try {
         const img = await createImageBitmap(await chargerPage(l.id, c.dataset.page)); if (!vivant || !c.dataset.vue) { img.close(); return; }
-        const t = document.createElement('canvas'); t.width = img.width; t.height = img.height; const x = t.getContext('2d'); x.drawImage(img, 0, 0); filigrane(t, x);
+        const t = document.createElement('canvas'); t.width = img.width; t.height = img.height; const x = t.getContext('2d'); const point = await verrouiller(); if (point) x.drawImage(point, 0, 0, 1, 1); x.drawImage(img, 0, 0); filigrane(t, x);
         // Une page au-dessus du regard peut changer de hauteur : la lecture ne doit pas bouger
         const r0 = c.getBoundingClientRect(); c.style.aspectRatio = `${img.width}/${img.height}`; c.replaceChildren(t); img.close(); if (r0.bottom < innerHeight * .3) scrollBy({ top: c.offsetHeight - r0.height, behavior: 'instant' }); return;
       } catch (e) {
@@ -194,10 +203,10 @@ const vueLecon = async (slug, id, page) => {
     const garni = '<style>html{-webkit-user-select:none;user-select:none}@media print{html{display:none!important}}</style><script>addEventListener("contextmenu",function(e){e.preventDefault()});addEventListener("copy",function(e){e.preventDefault()})<\/script>';
     const html = new TextDecoder().decode(await ouvrir(`a=quiz&lecon=${l.id}`)), f = document.createElement('iframe');
     if (!zone.isConnected) return;
-    f.setAttribute('sandbox', 'allow-scripts'); f.title = l.titre; f.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + garni) : garni + html; zone.replaceChildren(f); zone.insertAdjacentHTML('beforeend', voile());
+    f.setAttribute('sandbox', 'allow-scripts'); f.title = l.titre; f.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + garni) : garni + html; zone.replaceChildren(f); zone.insertAdjacentHTML('beforeend', signature());
   } else if (l.genre === 'video') {
     const v = await (await appel(`a=video&lecon=${l.id}`)).json(); if (!zone.isConnected) return;
-    zone.innerHTML = v.origine === 'google-drive' && /^[\w-]+$/.test(v.reference ?? '') ? `<iframe title="${h(l.titre)}" src="https://drive.google.com/file/d/${v.reference}/preview" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe><div class="lec-coin" aria-hidden="true"></div>${voile()}` : '<p>Cette vidéo arrive bientôt.</p>';
+    zone.innerHTML = v.origine === 'google-drive' && /^[\w-]+$/.test(v.reference ?? '') ? `<iframe title="${h(l.titre)}" src="https://drive.google.com/file/d/${v.reference}/preview" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe><div class="lec-coin" aria-hidden="true"></div>${signature()}` : '<p>Cette vidéo arrive bientôt.</p>';
   } else arret = lireDocument(l, zone, page ? +page : undefined);
 };
 
@@ -286,10 +295,22 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-so
 // ───────── Contre la copie : rien à enregistrer, rien à imprimer, et l'écran se voile pendant une capture au clavier
 const dansLecon = (e) => e.target.closest?.('.lec-contenu');
 for (const g of ['contextmenu', 'dragstart', 'selectstart', 'copy']) document.addEventListener(g, (e) => { if (dansLecon(e) || (g === 'copy' && app.querySelector('.lec'))) e.preventDefault(); });
-let voileDepuis = 0;
-const voiler = () => { if (!app.querySelector('.lec')) return; voileDepuis = Date.now(); document.body.classList.add('capture'); };
-const devoiler = () => { if (voileDepuis && Date.now() - voileDepuis > 1200) { voileDepuis = 0; document.body.classList.remove('capture'); } };
-document.addEventListener('keydown', (e) => { if (!app.querySelector('.lec')) return; if ((e.ctrlKey || e.metaKey) && ['p', 's'].includes(e.key.toLowerCase())) e.preventDefault(); if (e.key === 'PrintScreen' || (e.metaKey && e.shiftKey)) voiler(); });
-document.addEventListener('keyup', (e) => { if (e.key === 'PrintScreen') { voiler(); navigator.clipboard?.writeText('').catch(() => {}); } });
-for (const g of ['pointermove', 'pointerdown', 'scroll']) addEventListener(g, devoiler, { passive: true });
+// Deux raisons de masquer la page : une touche de capture (il faut cliquer pour reprendre) ou une autre fenêtre passée devant (elle revient avec le regard)
+const PAUSES = { touche: 'Les cours HEC Pro ne peuvent pas être copiés. Clique ici pour reprendre ta lecture.', absent: 'Lecture en pause. Clique ici pour reprendre.' };
+const raisons = new Set(), ordinateur = matchMedia('(hover:hover) and (pointer:fine)').matches;
+const pauser = (r, actif) => { actif ? raisons.add(r) : raisons.delete(r); const on = raisons.size > 0; document.body.classList.toggle('capture', on); if (on) document.body.style.setProperty('--pause', `"${PAUSES[raisons.has('touche') ? 'touche' : 'absent']}"`); };
+// Une vidéo continue quand on prend des notes à côté, un document ou un quiz se masque
+const sensible = () => app.querySelector('.lec-contenu:not(.genre-video)');
+let present = false, depuisTouche = 0;
+const regarder = () => { if (!ordinateur) return; const ici = document.hasFocus(); if (ici) present = true; pauser('absent', !ici && present && !!sensible()); };
+addEventListener('blur', () => setTimeout(regarder)); addEventListener('focus', regarder); setInterval(regarder, 400);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauser('absent', !!sensible()); else ordinateur ? regarder() : pauser('absent', false); });
+const capturer = () => { if (!app.querySelector('.lec')) return; depuisTouche = Date.now(); pauser('touche', true); };
+document.addEventListener('keydown', (e) => { if (!app.querySelector('.lec')) return; if ((e.ctrlKey || e.metaKey) && ['p', 's', 'u'].includes(e.key.toLowerCase())) e.preventDefault(); if (e.key === 'PrintScreen' || (e.metaKey && e.shiftKey)) capturer(); });
+document.addEventListener('keyup', (e) => { if (e.key === 'PrintScreen') { capturer(); navigator.clipboard?.writeText('').catch(() => {}); } });
+document.addEventListener('pointerdown', () => { if (raisons.has('touche') && Date.now() - depuisTouche > 800) pauser('touche', false); });
+addEventListener('hashchange', () => pauser('touche', false));
+// Impression et enregistrement en PDF : les pages dessinées sont retirées avant
+addEventListener('beforeprint', () => { if (app.querySelector('.lec')) { app.querySelectorAll('.page canvas').forEach((c) => { c.width = 0; }); capturer(); } });
+addEventListener('afterprint', () => { if (app.querySelector('.lec')) afficher(); });
 if (top !== self) document.body.replaceChildren(); else afficher();

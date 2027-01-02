@@ -2,7 +2,7 @@
 
 export const matieres = [
   {
-    slug: 'mathematiques', nom: 'Mathématiques I', prix: 99, lecons: 98,
+    slug: 'mathematiques', nom: 'Mathématiques I', prix: 99, lecons: 96,
     accroche: 'Comprends les méthodes au lieu d’appliquer des formules sans savoir pourquoi elles fonctionnent.',
     desc: 'Maîtrise les formules, comprends les raisonnements et entraîne-toi à résoudre les exercices avec méthode. Une préparation structurée pour gagner en rapidité, en précision et en confiance le jour de l’examen.',
     points: ['Comprendre les notions clés et la logique derrière les méthodes', 'Maîtriser les raisonnements et techniques indispensables', 'S’entraîner sur des exercices proches du niveau attendu à l’examen'],
@@ -30,7 +30,7 @@ export const matieres = [
     contenu: ['Guide du semestre', 'Guide orienté examen', 'Résumés', 'QCM', 'Exercices', 'Anciens examens'],
   },
   {
-    slug: 'informatique', nom: 'Informatique', prix: 79, lecons: 31,
+    slug: 'informatique', nom: 'Informatique', prix: 79, lecons: 32,
     accroche: 'Comprends enfin la logique des bases de données et des requêtes, au lieu d’enchaîner du SQL sans vraiment savoir pourquoi ça fonctionne.',
     desc: 'Maîtrise les bases de données, les requêtes SQL et les concepts informatiques essentiels. Passe de la théorie à la pratique et gagne en autonomie face aux exercices.',
     points: ['Comprendre la logique des bases de données et des requêtes SQL', 'Maîtriser les jointures, filtres et commandes essentielles', 'S’entraîner sur des exercices proches de ce qui est demandé en cours et à l’examen'],
@@ -123,7 +123,7 @@ export const cgv = [
 export const confidentialite = (c) => [
   ['Qui traite tes données', [`HEC Pro exploite ce site et décide de la manière dont tes données sont utilisées. Pour toute question, écris-nous sur WhatsApp au ${c.whatsapp.affichage}${c.exploitant.email ? ` ou à ${c.exploitant.email}` : ''}.`]],
   ['Ce que ce site collecte', ['Ce site vitrine n’utilise ni cookie, ni outil de mesure d’audience, ni publicité. Les polices, les images et la vidéo sont servies par le site lui-même.', `Le site est hébergé par ${c.hebergeur}. Comme tout hébergeur, il enregistre des données techniques de connexion, notamment ton adresse IP, pour faire fonctionner et sécuriser le service.`]],
-  ['Quand tu achètes ou ouvres un compte', ['Le paiement par carte est traité par Stripe. HEC Pro ne voit pas ton numéro de carte. Ton compte, tes achats et ta progression sont enregistrés chez Supabase, dans un centre de données à Zurich. Resend envoie les emails avec ton code de connexion.', 'Si tu utilises un code de réduction, nous enregistrons ce code avec ton adresse email. Une empreinte de ton adresse IP limite le nombre d’essais.', 'Chaque page de cours affiche ton adresse email. Nous enregistrons les pages ouvertes, avec l’heure, et les appareils connectés, trois au maximum, pour repérer les partages de compte et les copies en masse.']],
+  ['Quand tu achètes ou ouvres un compte', ['Le paiement par carte est traité par Stripe. HEC Pro ne voit pas ton numéro de carte. Ton compte, tes achats et ta progression sont enregistrés chez Supabase, dans un centre de données à Zurich. Resend envoie les emails avec ton code de connexion.', 'Si tu utilises un code de réduction, nous enregistrons ce code avec ton adresse email. Une empreinte de ton adresse IP limite le nombre d’essais.', 'Chaque page de cours porte ton adresse email en petit, ainsi qu’une marque presque invisible liée à ton compte, pour retrouver l’origine d’une copie. Nous enregistrons les pages ouvertes, avec l’heure, et les appareils connectés, trois au maximum, pour repérer les partages de compte et les copies en masse.']],
   ['Quand tu t’inscris aux nouvelles', ['Le formulaire « Reste informé » enregistre ton adresse email et la date, chez Supabase à Zurich, pour t’envoyer les nouveautés et les offres HEC Pro. Une empreinte de ton adresse IP sert à bloquer les robots. Tu peux te désinscrire à tout moment en nous écrivant.']],
   ['Quand tu nous écris', ['Si tu nous contactes sur WhatsApp, service de Meta, nous recevons ton numéro, ton nom de profil et le contenu de tes messages. Nous les utilisons pour te répondre et organiser ton coaching ou ton accès.']],
   ['Pourquoi nous utilisons ces données', [['Traiter ta commande et te donner accès aux contenus', 'Répondre à tes questions et organiser le coaching', 'Respecter nos obligations légales, notamment comptables']]],
