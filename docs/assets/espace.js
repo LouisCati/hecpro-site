@@ -1,4 +1,4 @@
-import { figure, dessin } from './figures.js?v=305439cf';
+import { figure, dessin } from './figures.js?v=d1923181';
 
 const SB = 'https://whenzhbcmlwuzolmnbjp.supabase.co', CLE = 'sb_publishable_PttpYQG1RliSIx7WiBpshA__TVhD8gO';
 const app = document.getElementById('app');

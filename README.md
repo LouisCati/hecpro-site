@@ -37,6 +37,12 @@ Pour ouvrir les ventes :
 3. Donne l'accès aux étudiants qui ont déjà acheté.
 4. Fais pointer ton domaine vers ce site, puis renseigne `siteUrl`, `domaineGithubPages` et `hebergeur` dans `config.json`. Tant que `siteUrl` est une adresse github.io, les moteurs de recherche n'indexent pas le site.
 
+### Progression
+
+- La figure de chaque matière se dessine à mesure que l'étudiant termine ses leçons (`trace` et `feter` dans `src/espace/espace.js`).
+- La page d'accueil montre les jours étudiés de la semaine, la série de jours et six étapes. Le serveur les calcule (fonction SQL `ep_rythme`), à l'heure suisse.
+- Un quiz terminé envoie son pourcentage. Seul le meilleur est gardé (table `ep_resultats`). Refaire ses seules erreurs ne compte pas.
+
 ## Codes de réduction
 
 Les codes sont dans la table `ep_reductions` de Supabase : pourcentage, produits, nombre de personnes, date de fin. `actif` à `false` ferme un code. Un code à 100 % ouvre le pack sans paiement. N'écris jamais un code dans ce dépôt, il est public.
