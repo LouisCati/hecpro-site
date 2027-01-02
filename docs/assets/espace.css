@@ -29,7 +29,7 @@
 .ep li a,.lec-plan li a{display:flex;align-items:center;gap:.75rem;padding:.65rem .5rem;text-decoration:none;border-radius:5px;line-height:1.35}
 .ep li a:hover,.lec-plan li a:hover{background:var(--gel)}
 .signe{width:1.15rem;flex:none}.signe path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ep li,.lec-plan li{display:flex;align-items:center}.ep li a,.lec-plan li a{flex:1;min-width:0}
+.ep-matiere li,.lec-plan li{display:flex;align-items:center}.ep li a,.lec-plan li a{flex:1;min-width:0}
 .rond-vu{flex:none;display:inline-flex;align-items:center;gap:.6rem;padding:.4rem;border:0;border-radius:8px;background:none;color:inherit;font:600 1.0625rem var(--texte);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .rond-vu i{width:1.85rem;height:1.85rem;border-radius:50%;display:grid;place-items:center;border:2px solid #cf5a4f;background:#fff;color:#cf5a4f;transition:background-color .15s,border-color .15s,color .15s,transform .12s}.rond-vu svg{width:1.05rem}.rond-vu path{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .rond-vu:hover i{background:#fdecea}.rond-vu:active i{transform:scale(.88)}.rond-vu[aria-pressed=true] i{background:#1a8748;border-color:#1a8748;color:#fff}.rond-vu[aria-pressed=true]:hover i{background:#146c39;border-color:#146c39}
