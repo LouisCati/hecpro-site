@@ -1,6 +1,6 @@
 # Site HEC Pro
 
-Site vitrine de [hecpro.ch](https://www.hecpro.ch), en HTML statique. Il remplace les pages publiques de Podia. Les achats, les comptes et les cours restent sur Podia : chaque bouton d'achat y envoie l'étudiant.
+Site vitrine de [hecpro.ch](https://www.hecpro.ch), en HTML statique. Il remplace les pages publiques de Podia. La connexion et les cours passent par l'espace étudiant. Les achats restent sur Podia jusqu'au branchement de Stripe.
 
 ## Modifier le site
 
@@ -32,13 +32,22 @@ L'espace étudiant est à l'adresse `/espace/`. Cette page ne contient aucun cou
 
 Tant que `espaceActif` vaut `false` dans `config.json`, les boutons d'achat mènent à Podia. La connexion passe par notre espace dès que `connexionInterne` vaut `true`. Pour basculer :
 
-1. Ajoute les clés Stripe et Resend dans Supabase (Edge Functions, Secrets) : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `EMAIL_EXPEDITEUR`.
+1. Ajoute les clés Stripe et Resend dans Supabase (Edge Functions, Secrets) : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`. Les codes partent de `connexion@hecpro.ch` : vérifie ce domaine dans un compte Resend réservé à HEC Pro. `EMAIL_EXPEDITEUR` permet de choisir une autre adresse hecpro.ch.
 2. Fais un achat test et vérifie que le cours s'ouvre.
 3. Donne l'accès aux étudiants qui ont déjà acheté sur Podia.
 4. Mets `"espaceActif": true`, lance `node build.mjs` et publie.
 5. Fais pointer `www.hecpro.ch` vers ce site, puis renseigne `domaineGithubPages` et `hebergeur` dans `config.json`.
 
 Les anciennes adresses de Podia (connexion, panier, produits, achat) redirigent alors vers le nouveau site.
+
+## Protection des cours
+
+- Code à 6 chiffres valable dix minutes, cinq essais, une seule utilisation.
+- Trois appareils au maximum par compte. Un quatrième ferme le plus ancien.
+- Chaque page est vérifiée, chiffrée avec la session, puis affichée avec l'email de l'étudiant et la date.
+- Pas de téléchargement, d'impression, de copie ni de clic droit. 60 pages par minute et 900 par jour au maximum.
+
+Aucun site ne peut empêcher une photo de l'écran. Le nom affiché sur chaque page permet d'en retrouver l'origine.
 
 ## À ne jamais mettre dans ce dépôt
 

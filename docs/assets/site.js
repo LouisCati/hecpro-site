@@ -1,4 +1,4 @@
-import { dessin, repos } from './figures.js?v=aa427ef6';
+import { dessin, repos } from './figures.js?v=2e3e91fe';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,6 +12,19 @@ const bouton = $('.menu-bouton'), menu = $('#menu');
 const basculer = (ouvert) => { bouton.setAttribute('aria-expanded', ouvert); menu.classList.toggle('ouvert', ouvert); };
 bouton.addEventListener('click', () => basculer(bouton.getAttribute('aria-expanded') !== 'true'));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('ouvert')) { basculer(false); bouton.focus(); } });
+
+// En-tête : il se resserre en descendant
+const tete = $('.tete'); new IntersectionObserver(([e]) => tete.classList.toggle('mince', !e.isIntersecting)).observe(tete.previousElementSibling.insertAdjacentElement('afterend', Object.assign(document.createElement('i'), { className: 'repere', ariaHidden: 'true' })));
+
+// Navigateurs sans préchargement automatique : la page suivante se prépare au survol
+if (!HTMLScriptElement.supports?.('speculationrules')) { const vus = new Set(); const preparer = (e) => { const a = e.target.closest?.('a[href]'); if (!a || a.origin !== location.origin || vus.has(a.pathname) || a.pathname === location.pathname || navigator.connection?.saveData) return; vus.add(a.pathname); document.head.append(Object.assign(document.createElement('link'), { rel: 'prefetch', href: a.pathname })); }; document.addEventListener('pointerover', preparer, { passive: true }); document.addEventListener('touchstart', preparer, { passive: true }); }
+
+// Reste informé
+$('[data-nouvelles]')?.addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.currentTarget, dire = $('[role=status]', f), b = $('button', f); b.disabled = true; dire.textContent = 'Inscription…';
+  const d = await fetch('https://whenzhbcmlwuzolmnbjp.supabase.co/functions/v1/newsletter', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: f.email.value, site: f.site.value }) }).then((r) => r.json()).catch(() => ({}));
+  dire.textContent = d.ok ? 'C’est noté. Tu recevras les prochaines nouvelles.' : d.erreur === 'adresse' ? 'Cette adresse n’est pas valide. Vérifie-la.' : 'L’inscription n’a pas marché. Réessaie dans un instant.'; if (d.ok) f.email.value = ''; b.disabled = false;
+});
 
 // Vidéo : démarre seule et sans son, les navigateurs bloquent le son automatique
 const video = $('#video');

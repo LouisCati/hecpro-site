@@ -1,4 +1,4 @@
-import { figure } from './figures.js?v=aa427ef6';
+import { figure } from './figures.js?v=2e3e91fe';
 
 const SB = 'https://whenzhbcmlwuzolmnbjp.supabase.co', CLE = 'sb_publishable_PttpYQG1RliSIx7WiBpshA__TVhD8gO';
 const app = document.getElementById('app');
@@ -24,16 +24,24 @@ const appel = async (q, o = {}) => {
   const r = await fetch(`${SB}/functions/v1/espace?${q}`, { ...o, headers: { apikey: CLE, authorization: `Bearer ${t}`, ...(o.headers ?? {}) } });
   if (r.ok) return r;
   const d = await r.json().catch(() => ({}));
-  if (r.status === 401) { ecrire(null); throw new Refus('connexion'); }
-  throw new Refus(d.erreur ?? 'serveur');
+  if (r.status === 401) { ecrire(null); memoire.clear(); if (d.erreur === 'appareils') avisConnexion = 'Cet appareil a été déconnecté. Ton compte reste ouvert sur trois appareils au maximum. Reconnecte-toi pour reprendre ici.'; throw new Refus('connexion'); }
+  r.erreur = d.erreur; throw new Refus(d.erreur ?? 'serveur');
 };
+// Les pages et les quiz voyagent chiffrés avec la session : enregistrés depuis le navigateur, ils sont illisibles
+const ouvrir = async (q) => {
+  const t = await jeton(), r = await appel(q), iv = Uint8Array.from(atob(r.headers.get('x-n') ?? ''), (c) => c.charCodeAt(0));
+  const cle = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`hecpro.${t}`)), 'AES-CTR', false, ['decrypt']);
+  return crypto.subtle.decrypt({ name: 'AES-CTR', counter: iv, length: 64 }, cle, await r.arrayBuffer());
+};
+let avisConnexion = '';
+const garde = (cle, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(cle) ?? 'null'); localStorage.setItem(cle, JSON.stringify(v)); } catch { return null; } };
 const fonction = async (nom, corps) => { const r = await fetch(`${SB}/functions/v1/${nom}`, { method: 'POST', headers: { apikey: CLE, 'content-type': 'application/json' }, body: JSON.stringify(corps) }); return { ok: r.ok, ...(await r.json().catch(() => ({ erreur: 'serveur' }))) }; };
 
 // ───────── Morceaux
 const logo = document.getElementById('logo').innerHTML, RACINE = document.body.dataset.racine, AIDE = document.body.dataset.aide;
 const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
 const avance = (a, b) => `<span class="avance"><span class="rond" style="--p:${pct(a, b)}"></span>${a} sur ${b} terminés (${pct(a, b)}${n}%)</span>`;
-const cadre = (contenu, actif = '') => `<div class="ep"><aside class="ep-cote"><a class="ep-logo" href="#/">${logo}</a><nav aria-label="Espace étudiant"><a href="#/"${actif === 'cours' ? ' aria-current="page"' : ''}>Mes cours</a><a href="${RACINE}formation/">Boutique</a><a href="${RACINE}coaching/">Coaching privé</a><a href="${AIDE}" rel="noopener">Aide sur WhatsApp</a></nav><div class="ep-compte"><span>${h(session?.e)}</span><button type="button" data-sortir>Se déconnecter</button></div></aside><main class="ep-main" id="contenu">${contenu}</main></div>`;
+const cadre = (contenu, actif = '') => `<div class="ep"><aside class="ep-cote"><a class="ep-logo" href="#/">${logo}</a><nav aria-label="Espace étudiant"><a href="#/"${actif === 'cours' ? ' aria-current="page"' : ''}>Mes cours</a><a href="${RACINE}formation/">Boutique</a><a href="${RACINE}coaching/">Coaching privé</a><a href="${AIDE}" rel="noopener">Aide sur WhatsApp</a></nav><div class="ep-compte"><span>${h(session?.e)}</span><button type="button" data-sortir="ici">Se déconnecter</button><button type="button" class="discret" data-sortir="partout">Fermer tous mes appareils</button></div></aside><main class="ep-main" id="contenu">${contenu}</main></div>`;
 const message = (titre, texte, lien = '') => `<div class="ep-message"><h1>${titre}</h1><p>${texte}</p>${lien}</div>`;
 const SIGNE = { document: '<path d="M4 4h12M4 8h12M4 12h12M4 16h7"/>', quiz: '<path d="M4 5.5l2 2 3-3.5M4 13.5l2 2 3-3.5M12 6h5M12 14h5"/>', video: '<path d="M6 4l10 6-10 6z"/>' };
 const signe = (g) => `<svg class="signe" viewBox="0 0 20 20" aria-hidden="true">${SIGNE[g]}</svg>`;
@@ -44,68 +52,153 @@ const memoire = new Map();
 const matiere = async (slug, frais = false) => { if (frais || !memoire.has(slug)) memoire.set(slug, await (await appel(`a=matiere&m=${encodeURIComponent(slug)}`)).json()); return memoire.get(slug); };
 
 const vueConnexion = () => {
-  app.innerHTML = `<main class="ep-entree" id="contenu"><div class="ep-entree-carte"><a class="ep-logo" href="${RACINE}" aria-label="Retour au site HEC Pro">${logo}</a><h1>Accède à tes cours</h1><form id="f1"><label for="email">L’adresse email de ton achat</label><input id="email" name="email" type="email" autocomplete="email" required><button class="bouton">Recevoir mon code</button></form><form id="f2" hidden><label for="code">Le code à 6 chiffres reçu par email</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,8}" required><button class="bouton">Entrer</button><button class="lien" type="button" data-retour>Changer d’adresse</button></form><p class="etat" role="status"></p><p class="petit">Pas encore de pack ? <a href="${RACINE}formation/">Comparer les packs</a></p></div></main>`;
-  const f1 = app.querySelector('#f1'), f2 = app.querySelector('#f2'), etat = app.querySelector('.etat'); let email = '';
-  const TEXTES = { email: `L’envoi des codes n’est pas disponible pour l’instant. <a href="${AIDE}" rel="noopener">Écris-nous sur WhatsApp</a>.`, attendre: 'Un code vient d’être envoyé. Attends une minute avant d’en demander un autre.', adresse: 'Cette adresse email n’est pas valide. Vérifie-la.' };
-  f1.addEventListener('submit', async (ev) => { ev.preventDefault(); email = f1.email.value.trim().toLowerCase(); etat.textContent = 'Envoi du code…'; const r = await fonction('connexion', { email }); if (!r.ok && r.erreur !== 'attendre') { etat.innerHTML = TEXTES[r.erreur] ?? 'Le code n’est pas parti. Réessaie dans un instant.'; return; } f1.hidden = true; f2.hidden = false; f2.code.focus(); etat.textContent = r.erreur ? TEXTES.attendre : `Si ${email} a acheté un pack, un code vient d’arriver. Regarde aussi dans les spams.`; });
-  f2.addEventListener('submit', async (ev) => { ev.preventDefault(); etat.textContent = 'Vérification…'; const d = await auth('verify', { type: 'email', email, token: f2.code.value.replace(/\s/g, '') }); if (!d?.access_token) { etat.textContent = 'Ce code est faux ou expiré. Vérifie-le ou demandes-en un nouveau.'; return; } garder(d); location.hash = '#/'; afficher(); });
-  f2.querySelector('[data-retour]').addEventListener('click', () => { f2.hidden = true; f1.hidden = false; etat.textContent = ''; f1.email.focus(); });
+  const avis = avisConnexion; avisConnexion = '';
+  app.innerHTML = `<main class="ep-entree" id="contenu"><div class="ep-entree-carte"><a class="ep-logo" href="${RACINE}" aria-label="Retour au site HEC Pro">${logo}</a><h1>Accède à tes cours</h1><form id="f1"><label for="email">L’adresse email de ton achat</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required><button class="bouton">Recevoir mon code</button></form><form id="f2" hidden><label for="code">Le code à 6 chiffres reçu par email</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]{6,7}" required><button class="bouton">Entrer</button><div class="ep-liens"><button class="lien" type="button" data-renvoi disabled></button><button class="lien" type="button" data-retour>Changer d’adresse</button></div></form><p class="etat" role="status">${avis}</p><p class="petit">Pas encore de pack ? <a href="${RACINE}formation/">Comparer les packs</a></p></div></main>`;
+  const f1 = app.querySelector('#f1'), f2 = app.querySelector('#f2'), etat = app.querySelector('.etat'), renvoi = f2.querySelector('[data-renvoi]');
+  let email = garde('hecpro-email') ?? '', occupe = false, minuteur;
+  f1.email.value = email;
+  const TEXTES = { email: `L’envoi des codes n’est pas disponible pour l’instant. <a href="${AIDE}" rel="noopener">Écris-nous sur WhatsApp</a>.`, attendre: 'Un code vient déjà de partir. Attends une minute avant d’en demander un autre.', adresse: 'Cette adresse email n’est pas valide. Vérifie-la.', faux: 'Ce code est faux. Vérifie les 6 chiffres.', expire: 'Ce code n’est plus valable. Demande-en un nouveau.', bloque: 'Trop d’essais avec ce code. Demande-en un nouveau.' };
+  const dire = (html) => { etat.innerHTML = html; };
+  const attente = () => { clearInterval(minuteur); let s = 60; renvoi.disabled = true; const pas = () => { renvoi.textContent = s ? `Renvoyer un code dans ${s} s` : 'Renvoyer un code'; renvoi.disabled = s > 0; if (!s--) clearInterval(minuteur); }; pas(); minuteur = setInterval(pas, 1000); };
+  const tenter = async (bouton, f) => { if (occupe) return; occupe = true; bouton.disabled = true; try { await f(); } catch { dire('La connexion au serveur a échoué. Vérifie ton internet, puis réessaie.'); } finally { occupe = false; if (bouton !== renvoi) bouton.disabled = false; } };
+  const demander = async () => {
+    dire('Envoi du code…'); const d = await fonction('connexion', { email });
+    if (!d.ok && d.erreur !== 'attendre') { dire(TEXTES[d.erreur] ?? 'Le code n’est pas parti. Réessaie dans un instant.'); return; }
+    garde('hecpro-email', email); f1.hidden = true; f2.hidden = false; f2.code.value = ''; f2.code.focus(); attente();
+    dire(d.erreur ? TEXTES.attendre : `Si ${h(email)} a acheté un pack, un code vient d’arriver. Il est valable dix minutes. Regarde aussi dans les spams.`);
+  };
+  f1.addEventListener('submit', (ev) => { ev.preventDefault(); email = f1.email.value.trim().toLowerCase(); tenter(f1.querySelector('button'), demander); });
+  renvoi.addEventListener('click', () => tenter(renvoi, demander));
+  f2.addEventListener('submit', (ev) => { ev.preventDefault(); tenter(f2.querySelector('button'), async () => {
+    dire('Vérification…'); const d = await fonction('connexion', { email, code: f2.code.value });
+    if (!d.session) { dire(TEXTES[d.erreur] ?? 'La vérification a échoué. Réessaie dans un instant.'); f2.code.select(); return; }
+    clearInterval(minuteur); garder(d.session); if (/^#\/(merci|acheter)/.test(location.hash)) location.hash = '#/'; await afficher();
+  }); });
+  // Le sixième chiffre valide tout seul
+  f2.code.addEventListener('input', () => { if (f2.code.value.replace(/\D/g, '').length === 6) f2.requestSubmit(); });
+  f2.querySelector('[data-retour]').addEventListener('click', () => { clearInterval(minuteur); f2.hidden = true; f1.hidden = false; dire(''); f1.email.focus(); });
 };
 
+const NOMS = { 'pack-decouverte': 'Pack Découverte' };
+const vignette = (slug) => slug === 'pack-decouverte' ? `<img src="${RACINE}assets/img/pack-decouverte-560.webp" alt="" width="560" height="420" loading="lazy">` : `<span class="quadrille">${figure(slug, true)}</span>`;
 const vueCours = async () => {
-  const d = await (await appel('a=accueil')).json();
-  const ouverts = d.produits.filter((p) => p.genre === 'matiere' && p.ouvert), fermes = d.produits.filter((p) => p.genre === 'matiere' && !p.ouvert);
-  const carte = (p) => `<a class="ep-carte" href="#/cours/${p.slug}" data-nom="${h(p.nom.toLowerCase())}"><span class="quadrille">${figure(p.slug, true)}</span><strong>${h(p.nom)}</strong>${avance(p.faites, p.total)}</a>`;
-  const ferme = (p) => `<a class="ep-carte ferme" href="${RACINE}${p.slug}/"><span class="quadrille">${figure(p.slug, true)}</span><strong>${h(p.nom)}</strong><span>${p.prix_chf}${n}CHF</span></a>`;
-  app.innerHTML = cadre(`<header class="ep-titre"><h1>Mes cours</h1>${ouverts.length > 3 ? '<input type="search" placeholder="Rechercher un cours" aria-label="Rechercher un cours">' : ''}</header>${ouverts.length ? `<div class="ep-grille">${ouverts.map(carte).join('')}</div>` : `<p class="ep-vide">Aucun cours n’est lié à ${h(d.email)}. Si tu as payé avec une autre adresse, reconnecte-toi avec celle-ci ou <a href="${AIDE}" rel="noopener">écris-nous</a>.</p>`}${fermes.length ? `<h2>Pas encore dans ton espace</h2><div class="ep-grille petite">${fermes.map(ferme).join('')}</div>` : ''}`, 'cours');
-  app.querySelector('[type=search]')?.addEventListener('input', (e) => { const q = e.target.value.trim().toLowerCase(); app.querySelectorAll('.ep-grille:not(.petite) .ep-carte').forEach((c) => { c.hidden = !c.dataset.nom.includes(q); }); });
+  const d = memoire.get('accueil');
+  const cours = d.produits.filter((p) => p.genre === 'matiere' || p.total), ouverts = cours.filter((p) => p.ouvert), fermes = cours.filter((p) => !p.ouvert && p.genre === 'matiere');
+  const carte = (p) => `<a class="ep-carte" href="#/cours/${p.slug}" data-slug="${p.slug}" data-nom="${h(p.nom.toLowerCase())}">${vignette(p.slug)}<strong>${h(p.nom)}</strong>${avance(p.faites, p.total)}</a>`;
+  const ferme = (p) => `<a class="ep-carte ferme" href="${RACINE}${p.slug}/">${vignette(p.slug)}<strong>${h(p.nom)}</strong><span>${p.prix_chf}${n}CHF</span></a>`;
+  const l = d.derniere, reprise = l ? `<a class="ep-reprise" href="#/lecon/${l.matiere}/${l.id}${l.page > 1 ? `/${l.page}` : ''}"><span>Reprendre</span><strong>${h(l.titre)}</strong><span>${h(cours.find((p) => p.slug === l.matiere)?.nom ?? '')}${l.page > 1 ? `, page ${l.page}` : ''}</span></a>` : '';
+  await poser(cadre(`<header class="ep-titre"><h1>Mes cours</h1>${ouverts.length > 3 ? '<input type="search" placeholder="Rechercher un cours" aria-label="Rechercher un cours">' : ''}</header>${reprise}${ouverts.length ? `<div class="ep-grille">${ouverts.map(carte).join('')}</div>` : `<p class="ep-vide">Aucun cours n’est lié à ${h(d.email)}. Si tu as payé avec une autre adresse, reconnecte-toi avec celle-ci ou <a href="${AIDE}" rel="noopener">écris-nous</a>.</p>`}${fermes.length ? `<h2>Pas encore dans ton espace</h2><div class="ep-grille petite">${fermes.map(ferme).join('')}</div>` : ''}`, 'cours'));
+  filtrer('.ep-grille:not(.petite) .ep-carte');
+  // Le cours se charge dès que la souris passe dessus
+  app.querySelectorAll('[data-slug]').forEach((c) => c.addEventListener('pointerenter', () => matiere(c.dataset.slug).catch(() => {}), { once: true }));
 };
+const plat = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const filtrer = (cible) => app.querySelector('[type=search]')?.addEventListener('input', (e) => {
+  const q = plat(e.target.value.trim()); app.querySelectorAll(cible).forEach((c) => { c.hidden = !plat(c.dataset.nom).includes(q); });
+  app.querySelectorAll('.ep-matiere details').forEach((d) => { d.hidden = !d.querySelector('li:not([hidden])'); if (q) d.open = true; });
+});
 
 const parSection = (lecons) => lecons.reduce((a, l) => { const s = a.at(-1); s?.[0] === l.section ? s[1].push(l) : a.push([l.section, [l]]); return a; }, []);
-const ligne = (slug, l, actif) => `<li><a href="#/lecon/${slug}/${l.id}"${actif ? ' aria-current="page"' : ''}>${signe(l.genre)}<span>${h(l.titre)}</span><span class="sr">${GENRE[l.genre]}${l.faite ? ', terminé' : ''}</span>${l.faite ? '<svg class="faite" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>' : ''}</a></li>`;
+const ligne = (slug, l, actif) => `<li data-nom="${h(l.titre)}"><a href="#/lecon/${slug}/${l.id}"${actif ? ' aria-current="page"' : ''}>${signe(l.genre)}<span>${h(l.titre)}</span><span class="sr">${GENRE[l.genre]}${l.faite ? ', terminé' : ''}</span>${l.faite ? '<svg class="faite" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>' : ''}</a></li>`;
 
 const vueMatiere = async (slug) => {
-  const d = await matiere(slug, true), faites = d.lecons.filter((l) => l.faite).length, suite = d.lecons.find((l) => !l.faite) ?? d.lecons[0];
-  app.innerHTML = cadre(`<a class="ep-retour" href="#/">Mes cours</a><div class="ep-matiere"><div><h1>${h(d.nom)}</h1><div class="barre" style="--p:${pct(faites, d.lecons.length)}"></div><p>${faites} sur ${d.lecons.length} terminés (${pct(faites, d.lecons.length)}${n}%)</p>${parSection(d.lecons).map(([s, l]) => `<details open><summary>${h(s)}<span>${l.filter((x) => x.faite).length}/${l.length}</span></summary><ul>${l.map((x) => ligne(slug, x)).join('')}</ul></details>`).join('')}</div><div class="ep-fiche"><div class="quadrille">${figure(slug, true)}</div>${suite ? `<a class="bouton" href="#/lecon/${slug}/${suite.id}">${faites ? 'Continuer' : 'Commencer'}</a><p>${faites ? 'Prochaine leçon' : 'Première leçon'} : ${h(suite.titre)}</p>` : ''}</div></div>`, 'cours');
+  const deja = memoire.get(slug), d = deja ?? await matiere(slug), faites = d.lecons.filter((l) => l.faite).length, suite = d.lecons.find((l) => !l.faite) ?? d.lecons[0];
+  const fermees = new Set(garde('hecpro-sections') ?? []);
+  const fin = faites === d.lecons.length && faites;
+  await poser(cadre(`<a class="ep-retour" href="#/">Mes cours</a><div class="ep-matiere"><div><header class="ep-titre"><h1>${h(d.nom)}</h1>${d.lecons.length > 12 ? '<input type="search" placeholder="Rechercher une leçon" aria-label="Rechercher une leçon">' : ''}</header><div class="barre" style="--p:${pct(faites, d.lecons.length)}"></div><p>${faites} sur ${d.lecons.length} terminés (${pct(faites, d.lecons.length)}${n}%)</p>${parSection(d.lecons).map(([s, l]) => `<details data-section="${h(slug + s)}"${fermees.has(slug + s) ? '' : ' open'}><summary>${h(s)}<span>${l.filter((x) => x.faite).length}/${l.length}</span></summary><ul>${l.map((x) => ligne(slug, x)).join('')}</ul></details>`).join('')}</div><div class="ep-fiche">${vignette(slug)}${suite ? `<a class="bouton" href="#/lecon/${slug}/${suite.id}">${fin ? 'Revoir le cours' : faites ? 'Continuer' : 'Commencer'}</a><p>${fin ? 'Tu as terminé toutes les leçons.' : `${faites ? 'Prochaine leçon' : 'Première leçon'} : ${h(suite.titre)}`}</p>` : ''}</div></div>`, 'cours'));
+  filtrer('.ep-matiere li');
+  app.querySelectorAll('[data-section]').forEach((x) => x.addEventListener('toggle', () => { if (app.querySelector('[type=search]')?.value) return; x.open ? fermees.delete(x.dataset.section) : fermees.add(x.dataset.section); garde('hecpro-sections', [...fermees]); }));
 };
 
 // Chaque page arrive comme une image, redessinée avec l'adresse de l'étudiant par-dessus
-const filigrane = (c, x) => { const t = session?.e ?? '', f = Math.round(c.width / 42); x.save(); x.globalAlpha = .1; x.fillStyle = '#07363a'; x.font = `600 ${f}px Figtree,sans-serif`; x.translate(c.width / 2, c.height / 2); x.rotate(-.5); const pas = x.measureText(t).width + f * 3, R = Math.hypot(c.width, c.height) / 2; for (let y = -R, i = 0; y < R; y += f * 9, i++) for (let X = -R - (i % 2) * pas / 2; X < R; X += pas) x.fillText(t, X, y); x.restore(); };
+const marque = () => `${session?.e ?? ''}  ${new Date().toLocaleDateString('fr-CH')}`;
+const filigrane = (c, x) => { const t = marque(), f = Math.round(c.width / 44); x.save(); x.globalAlpha = .11; x.fillStyle = '#07363a'; x.font = `600 ${f}px Figtree,sans-serif`; x.translate(c.width / 2, c.height / 2); x.rotate(-.5); const pas = x.measureText(t).width + f * 3, R = Math.hypot(c.width, c.height) / 2; for (let y = -R, i = 0; y < R; y += f * 8, i++) for (let X = -R - (i % 2) * pas / 2; X < R; X += pas) x.fillText(t, X, y); x.restore(); };
+const voile = () => `<div class="lec-voile" aria-hidden="true" style="background-image:url(&quot;data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='460' height='210'><text x='10' y='170' transform='rotate(-22 10 170)' font-family='sans-serif' font-size='17' font-weight='600' fill='#8aa' fill-opacity='.22'>${h(marque())}</text></svg>`).replace(/'/g, '%27')}&quot;)"></div>`;
 let arret = () => {};
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const vueLecon = async (slug, id) => {
+// Petite phrase en bas de l'écran, lue aussi par les lecteurs d'écran
+let bulle; const annoncer = (texte, action) => { clearTimeout(bulle); let z = document.getElementById('annonce'); if (!z) { z = document.createElement('div'); z.id = 'annonce'; z.setAttribute('role', 'status'); document.body.append(z); } z.textContent = texte; if (action) { const b = document.createElement('button'); b.type = 'button'; b.textContent = action[0]; b.onclick = () => { z.classList.remove('vu'); action[1](); }; z.append(b); } requestAnimationFrame(() => z.classList.add('vu')); bulle = setTimeout(() => z.classList.remove('vu'), 5000); };
+
+// Les pages déjà lues restent en mémoire : revenir en arrière ne les redemande pas
+const pagesLues = new Map();
+const chargerPage = async (id, k) => {
+  const cle = `${id}/${k}`; if (pagesLues.has(cle)) { const b = pagesLues.get(cle); pagesLues.delete(cle); pagesLues.set(cle, b); return b; }
+  const b = new Blob([await ouvrir(`a=page&lecon=${id}&n=${k}`)]); pagesLues.set(cle, b); if (pagesLues.size > 120) pagesLues.delete(pagesLues.keys().next().value); return b;
+};
+const ZOOMS = [.5, .65, .8, 1, 1.25, 1.5, 2];
+
+const lireDocument = (l, zone, depart) => {
+  zone.innerHTML = Array.from({ length: l.nb_pages }, (_, k) => `<div class="page" data-page="${k + 1}" role="img" aria-label="Page ${k + 1} sur ${l.nb_pages}"></div>`).join('');
+  const barre = document.createElement('div'); barre.className = 'lec-barre'; barre.setAttribute('role', 'toolbar'); barre.setAttribute('aria-label', 'Lecture');
+  barre.innerHTML = `<button type="button" data-zoom="-1" aria-label="Réduire">−</button><output aria-label="Taille"></output><button type="button" data-zoom="1" aria-label="Agrandir">+</button><form><label class="sr" for="num">Aller à la page</label><input id="num" type="text" inputmode="numeric" autocomplete="off" value="1"><span>/ ${l.nb_pages}</span></form>`;
+  app.querySelector('.lec').append(barre);
+  const cadres = [...zone.querySelectorAll('.page')], num = barre.querySelector('input'), sortie = barre.querySelector('output'), attente = new Set(); let actifs = 0, vivant = true, courante = 1;
+  const souvenirs = garde('hecpro-pages') ?? {}; let noter;
+  const aller = (k, doux) => { const c = cadres[Math.min(l.nb_pages, Math.max(1, k)) - 1]; c?.scrollIntoView({ block: 'start', behavior: doux && !calme && Math.abs(k - courante) < 3 ? 'smooth' : 'instant' }); };
+
+  let niveau = Math.max(0, ZOOMS.indexOf(garde('hecpro-zoom') ?? 1)); if (!ZOOMS.includes(garde('hecpro-zoom') ?? 1)) niveau = 3;
+  const zoomer = (i, garderPage) => { const c = cadres[courante - 1], part = garderPage ? (innerHeight / 2 - c.getBoundingClientRect().top) / c.offsetHeight : 0; niveau = Math.min(ZOOMS.length - 1, Math.max(0, i)); zone.style.setProperty('--zoom', ZOOMS[niveau]); sortie.textContent = `${Math.round(ZOOMS[niveau] * 100)}${n}%`; barre.querySelector('[data-zoom="-1"]').disabled = !niveau; barre.querySelector('[data-zoom="1"]').disabled = niveau === ZOOMS.length - 1; if (garderPage) { scrollBy({ top: c.getBoundingClientRect().top + part * c.offsetHeight - innerHeight / 2, behavior: 'instant' }); garde('hecpro-zoom', ZOOMS[niveau]); const p = zone.parentElement; p.scrollLeft = (p.scrollWidth - p.clientWidth) / 2; } };
+  zoomer(niveau);
+  barre.addEventListener('click', (e) => { const z = e.target.closest('[data-zoom]'); if (z) zoomer(niveau + +z.dataset.zoom, true); });
+  barre.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); const k = parseInt(num.value, 10); if (k >= 1 && k <= l.nb_pages) { aller(k); num.blur(); } else num.select(); });
+  num.addEventListener('focus', () => num.select()); num.addEventListener('blur', () => { num.value = courante; });
+
+  const dessiner = async (c) => {
+    for (let essai = 0; vivant && essai < 6; essai++) {
+      try {
+        const img = await createImageBitmap(await chargerPage(l.id, c.dataset.page)); if (!vivant || !c.dataset.vue) { img.close(); return; }
+        const t = document.createElement('canvas'); t.width = img.width; t.height = img.height; const x = t.getContext('2d'); x.drawImage(img, 0, 0); filigrane(t, x);
+        // Une page au-dessus du regard peut changer de hauteur : la lecture ne doit pas bouger
+        const r0 = c.getBoundingClientRect(); c.style.aspectRatio = `${img.width}/${img.height}`; c.replaceChildren(t); img.close(); if (r0.bottom < innerHeight * .3) scrollBy({ top: c.offsetHeight - r0.height, behavior: 'instant' }); return;
+      } catch (e) {
+        if (e.message === 'jour') { c.textContent = 'Tu as ouvert énormément de pages aujourd’hui. La lecture reprend demain. Un souci ? Écris-nous sur WhatsApp.'; return; }
+        if (e.message === 'limite') { c.textContent = 'Tu avances très vite. La page arrive dans quelques secondes.'; await pause(8000); } else if (e.message === 'connexion') { afficher(); return; } else if (e.message === 'acces') { c.textContent = 'Cette page n’est pas dans ton pack.'; return; } else await pause(1000 * (essai + 1));
+      }
+    }
+    if (vivant && !c.firstElementChild) c.textContent = 'Cette page n’a pas pu se charger. Recharge la leçon.';
+  };
+  // La page la plus proche du regard passe toujours en premier
+  const tourner = () => { while (vivant && actifs < 4 && attente.size) { let c, d = Infinity; for (const p of attente) { const r = p.getBoundingClientRect(), e = Math.abs(r.top + r.height / 2 - innerHeight / 2); if (e < d) { d = e; c = p; } } attente.delete(c); if (!c.dataset.vue || c.firstElementChild) continue; actifs++; dessiner(c).finally(() => { actifs--; tourner(); }); } };
+  let delai; const bientot = () => { clearTimeout(delai); delai = setTimeout(tourner, 90); };
+  const o = new IntersectionObserver((es) => { for (const e of es) { const c = e.target; if (e.isIntersecting) { c.dataset.vue = '1'; attente.add(c); } else if (c.dataset.vue) { delete c.dataset.vue; attente.delete(c); c.replaceChildren(); } } bientot(); }, { rootMargin: '1600px 0px' });
+  const o2 = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { courante = +e.target.dataset.page; if (document.activeElement !== num) num.value = courante; clearTimeout(noter); noter = setTimeout(() => { delete souvenirs[l.id]; souvenirs[l.id] = courante; const c = Object.keys(souvenirs); if (c.length > 200) delete souvenirs[c[0]]; garde('hecpro-pages', souvenirs); }, 800); } }, { rootMargin: '-49% 0px -49% 0px' });
+  cadres.forEach((p) => { o.observe(p); o2.observe(p); });
+  const clavier = (e) => { if (e.target.closest('input,textarea') || e.altKey || e.ctrlKey || e.metaKey) return; if (e.key === 'ArrowRight') aller(courante + 1, true); else if (e.key === 'ArrowLeft') aller(courante - 1, true); else if (e.key === '+') zoomer(niveau + 1, true); else if (e.key === '-') zoomer(niveau - 1, true); else return; e.preventDefault(); };
+  document.addEventListener('keydown', clavier);
+  const reprise = depart ?? (l.faite ? 1 : souvenirs[l.id]);
+  if (reprise > 1 && reprise <= l.nb_pages) { aller(reprise); annoncer(`Reprise à la page ${reprise}`, ['Revenir au début', () => aller(1)]); }
+  return () => { vivant = false; clearTimeout(noter); clearTimeout(delai); o.disconnect(); o2.disconnect(); document.removeEventListener('keydown', clavier); };
+};
+
+const vueLecon = async (slug, id, page) => {
   const d = await matiere(slug), i = d.lecons.findIndex((l) => l.id === +id), l = d.lecons[i];
   if (!l) throw new Refus('acces');
   const av = d.lecons[i - 1], ap = d.lecons[i + 1];
-  app.innerHTML = `<div class="lec"><header class="lec-haut"><a class="ep-retour" href="#/cours/${slug}">${h(d.nom)}</a><h1>${h(l.titre)}</h1><button type="button" class="bouton clair" data-faite aria-pressed="${l.faite}">${l.faite ? 'Terminé' : 'Marquer comme terminé'}</button></header><nav class="lec-plan" aria-label="Leçons de ${h(d.nom)}">${parSection(d.lecons).map(([s, x]) => `<h2>${h(s)}</h2><ul>${x.map((y) => ligne(slug, y, y.id === l.id)).join('')}</ul>`).join('')}</nav><main class="lec-zone" id="contenu" tabindex="-1"><div class="lec-contenu genre-${l.genre}"></div><div class="lec-suite">${av ? `<a class="bouton clair" href="#/lecon/${slug}/${av.id}">Précédent</a>` : '<span></span>'}${ap ? `<button type="button" class="bouton" data-suite>Terminer et continuer</button>` : ''}</div></main></div>`;
-  app.querySelector('.lec-plan [aria-current]')?.scrollIntoView({ block: 'center' }); scrollTo(0, 0);
-  const marquer = async (fait) => { await appel(`a=terminer&lecon=${l.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fait }) }); l.faite = fait; };
-  const b = app.querySelector('[data-faite]');
-  b.addEventListener('click', async () => { b.disabled = true; try { await marquer(!l.faite); b.textContent = l.faite ? 'Terminé' : 'Marquer comme terminé'; b.setAttribute('aria-pressed', l.faite); } finally { b.disabled = false; } });
-  app.querySelector('[data-suite]')?.addEventListener('click', async () => { await marquer(true).catch(() => {}); location.hash = `#/lecon/${slug}/${ap.id}`; });
-  const zone = app.querySelector('.lec-contenu');
+  app.innerHTML = `<div class="lec"><header class="lec-haut"><a class="ep-retour" href="#/cours/${slug}">${h(d.nom)}</a><h1>${h(l.titre)}</h1><button type="button" class="bouton clair lec-plan-bouton" aria-expanded="false" aria-controls="plan">Leçons</button><button type="button" class="bouton clair" data-faite aria-pressed="${l.faite}"></button></header><nav class="lec-plan" id="plan" aria-label="Leçons de ${h(d.nom)}">${parSection(d.lecons).map(([s, x]) => `<h2>${h(s)}</h2><ul>${x.map((y) => ligne(slug, y, y.id === l.id)).join('')}</ul>`).join('')}</nav><main class="lec-zone" id="contenu" tabindex="-1"><div class="lec-contenu genre-${l.genre}"></div><div class="lec-suite">${av ? `<a class="bouton clair" href="#/lecon/${slug}/${av.id}">Précédent</a>` : '<span></span>'}<button type="button" class="bouton" data-suite>${ap ? 'Terminer et continuer' : 'Terminer le cours'}</button></div></main></div>`;
+  const plan = app.querySelector('.lec-plan'), boutonPlan = app.querySelector('.lec-plan-bouton'), b = app.querySelector('[data-faite]'), zone = app.querySelector('.lec-contenu');
+  const actif = plan.querySelector('[aria-current]'); if (actif) plan.scrollTop = actif.offsetTop - plan.clientHeight / 2;
+  scrollTo({ top: 0, behavior: 'instant' }); document.title = `${l.titre} | HEC Pro`;
+  const montrerPlan = (o) => { plan.classList.toggle('ouvert', o); boutonPlan.setAttribute('aria-expanded', o); if (o && actif) { plan.scrollTop = actif.offsetTop - plan.clientHeight / 2; actif.focus({ preventScroll: true }); } };
+  boutonPlan.addEventListener('click', () => montrerPlan(!plan.classList.contains('ouvert')));
+  app.querySelector('.lec-zone').addEventListener('pointerdown', () => montrerPlan(false));
+  plan.addEventListener('keydown', (e) => { if (e.key === 'Escape') { montrerPlan(false); boutonPlan.focus(); } });
+  const etatFaite = () => { b.innerHTML = l.faite ? 'Terminé' : '<span class="long">Marquer comme terminé</span><span class="court" aria-hidden="true">Terminer</span>'; b.setAttribute('aria-pressed', l.faite); };
+  etatFaite();
+  // L'affichage change tout de suite, le serveur suit
+  const marquer = async (fait) => { const avant = l.faite; l.faite = fait; memoire.delete('accueil'); if (b.isConnected) etatFaite(); try { await appel(`a=terminer&lecon=${l.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fait }) }); } catch { l.faite = avant; if (b.isConnected) etatFaite(); annoncer('Ta progression n’a pas pu être enregistrée. Vérifie ta connexion.'); } };
+  b.addEventListener('click', () => marquer(!l.faite));
+  app.querySelector('[data-suite]').addEventListener('click', () => { if (!l.faite) marquer(true); location.hash = ap ? `#/lecon/${slug}/${ap.id}` : `#/cours/${slug}`; });
   if (l.genre === 'quiz') {
-    const html = await (await appel(`a=quiz&lecon=${l.id}`)).text(), f = document.createElement('iframe');
-    f.setAttribute('sandbox', 'allow-scripts'); f.title = l.titre; f.srcdoc = html; zone.append(f);
+    zone.innerHTML = '<p class="ep-charge">Chargement du quiz…</p>';
+    const garni = '<style>html{-webkit-user-select:none;user-select:none}@media print{html{display:none!important}}</style><script>addEventListener("contextmenu",function(e){e.preventDefault()});addEventListener("copy",function(e){e.preventDefault()})<\/script>';
+    const html = new TextDecoder().decode(await ouvrir(`a=quiz&lecon=${l.id}`)), f = document.createElement('iframe');
+    if (!zone.isConnected) return;
+    f.setAttribute('sandbox', 'allow-scripts'); f.title = l.titre; f.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + garni) : garni + html; zone.replaceChildren(f); zone.insertAdjacentHTML('beforeend', voile());
   } else if (l.genre === 'video') {
-    const v = await (await appel(`a=video&lecon=${l.id}`)).json();
-    zone.innerHTML = v.origine === 'google-drive' && /^[\w-]+$/.test(v.reference ?? '') ? `<iframe title="${h(l.titre)}" src="https://drive.google.com/file/d/${v.reference}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>` : '<p>Cette vidéo arrive bientôt.</p>';
-  } else {
-    zone.innerHTML = Array.from({ length: l.nb_pages }, (_, k) => `<div class="page" data-page="${k + 1}" role="img" aria-label="Page ${k + 1} sur ${l.nb_pages}"></div>`).join('') + `<p class="lec-compte" aria-hidden="true"><span>1</span> / ${l.nb_pages}</p>`;
-    const compte = zone.querySelector('.lec-compte span'), file = []; let actifs = 0, vivant = true;
-    const charger = async (p) => {
-      for (let essai = 0; vivant && essai < 6; essai++) {
-        try { const img = await createImageBitmap(await (await appel(`a=page&lecon=${l.id}&n=${p.dataset.page}`)).blob()); if (!vivant || !p.dataset.vue) return; const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); filigrane(c, x); p.style.aspectRatio = `${img.width}/${img.height}`; p.replaceChildren(c); img.close(); return; } catch (e) { if (e.message === 'limite') { p.textContent = 'Tu avances très vite. La page arrive dans quelques secondes.'; await pause(8000); } else if (e.message === 'connexion') { afficher(); return; } else await pause(1200 * (essai + 1)); }
-      }
-      if (vivant && !p.firstElementChild) p.textContent = 'Cette page n’a pas pu se charger. Recharge la leçon.';
-    };
-    const tourner = () => { while (actifs < 3 && file.length) { const p = file.shift(); if (!p.dataset.vue || p.firstElementChild) continue; actifs++; charger(p).finally(() => { actifs--; tourner(); }); } };
-    const o = new IntersectionObserver((es) => { for (const e of es) { if (e.isIntersecting) { e.target.dataset.vue = '1'; file.push(e.target); } else if (e.target.dataset.vue) { delete e.target.dataset.vue; e.target.replaceChildren(); } } tourner(); }, { rootMargin: '1400px 0px' });
-    const o2 = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) compte.textContent = e.target.dataset.page; }, { rootMargin: '-45% 0px -45% 0px' });
-    zone.querySelectorAll('.page').forEach((p) => { o.observe(p); o2.observe(p); });
-    arret = () => { vivant = false; o.disconnect(); o2.disconnect(); };
-  }
+    const v = await (await appel(`a=video&lecon=${l.id}`)).json(); if (!zone.isConnected) return;
+    zone.innerHTML = v.origine === 'google-drive' && /^[\w-]+$/.test(v.reference ?? '') ? `<iframe title="${h(l.titre)}" src="https://drive.google.com/file/d/${v.reference}/preview" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe><div class="lec-coin" aria-hidden="true"></div>${voile()}` : '<p>Cette vidéo arrive bientôt.</p>';
+  } else arret = lireDocument(l, zone, page ? +page : undefined);
 };
 
 const vueAcheter = async (slug) => {
@@ -117,22 +210,50 @@ const vueAcheter = async (slug) => {
 const vueMerci = () => { app.innerHTML = `<main class="ep-entree" id="contenu"><div class="ep-entree-carte">${message('Merci, ton pack est ouvert', 'Connecte-toi avec l’adresse email que tu viens d’utiliser pour payer.', '<a class="bouton" href="#/">Accéder à mes cours</a>')}</div></main>`; };
 
 // ───────── Navigation
+const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const poser = async (html) => {
+  if (calme || !document.startViewTransition || document.hidden) { app.innerHTML = html; return; }
+  const t = document.startViewTransition(() => { app.innerHTML = html; scrollTo({ top: 0, behavior: 'instant' }); }); t.ready.catch(() => {}); t.finished.catch(() => {}); await t.updateCallbackDone;
+};
+const attente = (vue) => { const c = '<span class="ep-os carte"></span>', l = '<span class="ep-os ligne"></span>'; app.innerHTML = cadre(`<div role="status" class="sr">Chargement</div><span class="ep-os titre"></span>${vue === 'cours' ? l.repeat(8) : `<div class="ep-grille">${c.repeat(6)}</div>`}`, 'cours'); };
+const fraisAccueil = async () => { const d = await (await appel('a=accueil')).json(); memoire.set('accueil', d); return d; };
+let passage = 0;
 const afficher = async () => {
-  arret(); arret = () => {};
-  const [, vue, a, b] = location.hash.split('/');
+  arret(); arret = () => {}; const moi = ++passage; document.getElementById('annonce')?.classList.remove('vu');
+  const [, vue, a, b, c] = location.hash.split('/'); document.title = 'Mes cours | HEC Pro';
+  let patience;
   try {
     if (vue === 'acheter') return await vueAcheter(a);
     if (vue === 'merci') return vueMerci();
     if (!await jeton()) return vueConnexion();
-    if (!app.querySelector('.ep,.lec')) app.innerHTML = '<p class="ep-charge" role="status">Chargement…</p>';
-    if (vue === 'cours') await vueMatiere(a); else if (vue === 'lecon') await vueLecon(a, b); else await vueCours();
+    // Le squelette n'apparaît que si le serveur met plus d'un instant à répondre
+    if (!(vue === 'cours' || vue === 'lecon' ? memoire.has(a) : memoire.has('accueil'))) patience = setTimeout(() => { if (moi === passage) attente(vue); }, app.firstElementChild?.matches('.ep,.lec') ? 180 : 0);
+    if (vue === 'cours') await vueMatiere(a);
+    else if (vue === 'lecon') await vueLecon(a, b, c);
+    else {
+      const deja = memoire.get('accueil'); if (!deja) await fraisAccueil(); clearTimeout(patience); if (moi !== passage) return;
+      await vueCours();
+      if (deja) { const avant = JSON.stringify(deja), d = await fraisAccueil(); if (moi === passage && JSON.stringify(d) !== avant) await vueCours(); }
+    }
   } catch (e) {
+    clearTimeout(patience); if (moi !== passage) return;
     if (e.message === 'connexion') return vueConnexion();
-    app.innerHTML = cadre(message(e.message === 'acces' ? 'Ce cours n’est pas dans ton pack' : 'La page n’a pas pu se charger', e.message === 'acces' ? 'Tu peux l’ajouter depuis la boutique.' : 'Vérifie ta connexion, puis recharge la page.', `<a class="bouton" href="${e.message === 'acces' ? RACINE + 'formation/' : '#/'}">${e.message === 'acces' ? 'Voir la boutique' : 'Mes cours'}</a>`));
-  }
+    const ferme = e.message === 'acces';
+    app.innerHTML = cadre(message(ferme ? 'Ce cours n’est pas dans ton pack' : 'La page n’a pas pu se charger', ferme ? 'Tu peux l’ajouter depuis la boutique.' : 'Vérifie ta connexion, puis réessaie.', ferme ? `<a class="bouton" href="${RACINE}formation/">Voir la boutique</a>` : '<button type="button" class="bouton" data-recharger>Réessayer</button>'));
+    app.querySelector('[data-recharger]')?.addEventListener('click', afficher);
+  } finally { clearTimeout(patience); }
 };
 addEventListener('hashchange', afficher);
-document.addEventListener('click', (e) => { if (e.target.closest('[data-sortir]')) { const s = session; ecrire(null); memoire.clear(); if (s) fetch(`${SB}/auth/v1/logout`, { method: 'POST', headers: { apikey: CLE, authorization: `Bearer ${s.a}` } }).catch(() => {}); location.hash = '#/'; vueConnexion(); } });
-document.addEventListener('contextmenu', (e) => { if (e.target.closest('.lec-contenu')) e.preventDefault(); });
-document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && ['p', 's'].includes(e.key.toLowerCase()) && app.querySelector('.lec')) e.preventDefault(); });
-afficher();
+const sortir = (partout) => { const s = session; const finir = () => { ecrire(null); memoire.clear(); pagesLues.clear(); location.hash = '#/'; vueConnexion(); }; if (!s) return finir(); (partout ? appel('a=fermer', { method: 'POST' }) : fetch(`${SB}/auth/v1/logout?scope=local`, { method: 'POST', headers: { apikey: CLE, authorization: `Bearer ${s.a}` } })).catch(() => {}).finally(finir); };
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-sortir]'); if (b) sortir(b.dataset.sortir === 'partout'); });
+
+// ───────── Contre la copie : rien à enregistrer, rien à imprimer, et l'écran se voile pendant une capture au clavier
+const dansLecon = (e) => e.target.closest?.('.lec-contenu');
+for (const g of ['contextmenu', 'dragstart', 'selectstart', 'copy']) document.addEventListener(g, (e) => { if (dansLecon(e) || (g === 'copy' && app.querySelector('.lec'))) e.preventDefault(); });
+let voileDepuis = 0;
+const voiler = () => { if (!app.querySelector('.lec')) return; voileDepuis = Date.now(); document.body.classList.add('capture'); };
+const devoiler = () => { if (voileDepuis && Date.now() - voileDepuis > 1200) { voileDepuis = 0; document.body.classList.remove('capture'); } };
+document.addEventListener('keydown', (e) => { if (!app.querySelector('.lec')) return; if ((e.ctrlKey || e.metaKey) && ['p', 's'].includes(e.key.toLowerCase())) e.preventDefault(); if (e.key === 'PrintScreen' || (e.metaKey && e.shiftKey)) voiler(); });
+document.addEventListener('keyup', (e) => { if (e.key === 'PrintScreen') { voiler(); navigator.clipboard?.writeText('').catch(() => {}); } });
+for (const g of ['pointermove', 'pointerdown', 'scroll']) addEventListener(g, devoiler, { passive: true });
+if (top !== self) document.body.replaceChildren(); else afficher();

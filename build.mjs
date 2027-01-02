@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync } from 'node:fs'
 import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { matieres, comparatif, avis, faq, coachingPoints, cgv, confidentialite } from './src/contenu.mjs';
+import { matieres, comparatif, packDecouverte, avis, faq, coachingPoints, cgv, confidentialite } from './src/contenu.mjs';
 import { figure } from './src/figures.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
@@ -16,7 +16,8 @@ const WA_SALUT = `${WA}?text=${encodeURIComponent('Hello ! J’ai une question s
 const elite = C.packs.elite, dec = C.packs.decouverte;
 const totalSepare = matieres.reduce((s, m) => s + m.prix, 0);
 const totalLecons = matieres.reduce((s, m) => s + m.lecons, 0);
-const parMatiere = Math.round(elite.prix / matieres.length);
+const parMatiere = Math.ceil(elite.prix / matieres.length);
+const pagesDecouverte = packDecouverte.reduce((t, [, , p]) => t + p, 0);
 const offreSur = (slug) => C.offreGratuite.active && C.offreGratuite.matiere === slug;
 // Tant que espaceActif vaut false, les achats passent par Podia. connexionInterne envoie déjà la connexion sur notre espace
 const achat = (slug) => C.espaceActif ? `@@R@@espace/#/acheter/${slug}` : `${SHOP}/${slug}/buy`;
@@ -63,6 +64,7 @@ function page({ chemin, titre, desc, corps, actif = '', ld = [], classe = '', ba
 <link rel="modulepreload" href="${r}assets/figures.js?v=${V}">
 <link rel="stylesheet" href="${r}assets/style.css?v=${V}">
 <script type="application/ld+json">${JSON.stringify(graph)}</script>
+<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/*/buy"}},{"not":{"href_matches":"/*/espace/*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body class="${classe}">
 <a class="saut" href="#contenu">Aller au contenu</a>
@@ -108,7 +110,7 @@ const oui = '<svg class="coche" viewBox="0 0 20 20" role="img" aria-label="Inclu
 const non = '<span class="tiret" role="img" aria-label="Non inclus"></span>';
 const tableau = (r) => `<div class="comparatif"><table>
 <caption class="sr">Comparaison des packs HECPro</caption>
-<thead><tr><td></td><th scope="col">${img(r, 'pack-decouverte', '', 1120, 840, '(max-width:700px) 30vw, 280px')}<span class="pack-nom">Pack Découverte</span>${prix(dec)}<span class="pack-sous">Pour prendre tes repères</span></th><th scope="col" class="col-elite">${img(r, 'pack-elite', '', 1120, 840, '(max-width:700px) 30vw, 280px')}<span class="pack-nom">Pack Elite</span>${prix(elite)}<span class="pack-sous">Environ ${parMatiere} CHF par matière</span></th></tr></thead>
+<thead><tr><td></td><th scope="col">${img(r, 'pack-decouverte', '', 1120, 840, '(max-width:700px) 30vw, 280px')}<span class="pack-nom">Pack Découverte</span>${prix(dec)}<span class="pack-sous">Pour prendre tes repères</span></th><th scope="col" class="col-elite">${img(r, 'pack-elite', '', 1120, 840, '(max-width:700px) 30vw, 280px')}<span class="pack-nom">Pack Elite</span>${prix(elite)}<span class="pack-sous">Moins de ${parMatiere} CHF par matière</span></th></tr></thead>
 <tbody>${comparatif.map(([n, a, b]) => `<tr><th scope="row">${n}</th><td>${a ? oui : non}</td><td class="col-elite">${b ? oui : non}</td></tr>`).join('')}</tbody>
 <tfoot><tr><td></td><td><a class="bouton clair" href="${r}pack-decouverte/">Voir le détail</a></td><td class="col-elite"><a class="bouton" href="${achat('pack-elite')}" rel="nofollow">Obtenir le Pack Elite</a></td></tr></tfoot>
 </table></div>`;
@@ -116,6 +118,7 @@ const listeAvis = (n = avis.length) => `<div class="avis">${avis.slice(0, n).map
 const listeFaq = (l) => `<div class="faq">${l.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`;
 const fiches = (r) => `<div class="apercu">${[[1, 'Première page d’une fiche HECPro de statistiques : objectif de la fiche, définition d’une variable et types de variables'], [4, 'Quatrième page de la même fiche : diagramme en barres, histogramme et quantiles']].map(([n, alt]) => img(r, `fiche-stat-p${n}`, alt, 960, 1530, '(max-width:700px) 90vw, 480px', { petite: 480, grande: 960 })).join('')}</div>`;
 const offre = () => C.offreGratuite.active ? `<section class="cadre-page"><div class="encadre ambre offre"><h2>Toute la microéconomie, gratuite</h2><div><p>Plus de 400 questions d’entraînement, des fiches de révision, des exercices corrigés et des anciens examens corrigés en vidéo par des assistants. Accède à l’intégralité du cours, sans engagement.</p><a class="bouton" href="${WA_OFFRE}" ${ext}>Obtenir mon accès gratuit sur WhatsApp</a></div></div></section>` : '';
+const nouvelles = () => `<section class="cadre-page section nouvelles"><div><h2>Reste informé</h2><p>Reçois les nouveautés et les offres HEC Pro par email. Tu te désinscris quand tu veux.</p></div><form data-nouvelles><label for="nl">Ton adresse email</label><div><input id="nl" name="email" type="email" autocomplete="email" required><button class="bouton">Recevoir</button></div><input class="sr" name="site" tabindex="-1" autocomplete="off" aria-hidden="true"><p role="status"></p></form></section>`;
 const appel = (r) => `<section class="bande"><div class="cadre-page bande-ligne"><div><h2>Arrive aux examens avec une préparation déjà construite.</h2><p>7 matières, ${totalLecons} leçons, accès immédiat. Satisfait ou remboursé sous 24 heures.</p></div><div class="bande-achat">${prix(elite, totalSepare)}<a class="bouton" href="${achat('pack-elite')}" rel="nofollow">Obtenir le Pack Elite</a></div></div></section>`;
 const barreAchat = (nom, p, href, texte) => `<div class="barre-achat"><span><strong>${nom}</strong>${p}</span><a class="bouton" href="${href}"${href.startsWith(SHOP) ? ' rel="nofollow"' : ` ${ext}`}>${texte}</a></div>`;
 const ldProduit = (nom, desc, p, chemin) => ({ '@type': 'Product', name: nom, description: desc, brand: { '@type': 'Brand', name: 'HEC Pro' }, image: `${SITE}/assets/partage.jpg`, offers: { '@type': 'Offer', price: p, priceCurrency: 'CHF', availability: 'https://schema.org/InStock', url: `${SITE}/${chemin}/` } });
@@ -161,6 +164,7 @@ ${offre()}
 <section class="section gel"><div class="cadre-page"><div class="titre-section"><h2>L’expérience HECPro, racontée par les étudiants</h2></div>${listeAvis()}</div></section>
 <section class="cadre-page section duo"><div><h2>Une heure pour débloquer ce qui te fait perdre des jours</h2><p>Un cours que tu ne comprends pas, un exercice qui bloque ou un examen à préparer ? Réserve une séance individuelle avec un assistant HECPro et va directement à ce qui te pose problème.</p><p class="ligne-prix"><strong>${C.coaching.prix} CHF</strong> pour ${C.coaching.duree}</p><a class="bouton" href="${r}coaching/">Voir le coaching privé</a></div>${img(r, 'coaching', 'Un assistant explique un exercice à une étudiante', 1120, 924, '(max-width:900px) 100vw, 560px')}</section>
 <section class="section gel"><div class="cadre-page faq-grille"><div><h2>Questions fréquentes</h2><p>Ta question n’y est pas ? <a href="${WA_SALUT}" ${ext}>Écris-nous sur WhatsApp</a>.</p></div>${listeFaq(faq)}</div></section>
+${nouvelles()}
 ${C.sponsors.length ? `<section class="cadre-page sponsors"><h2>Nos sponsors</h2><ul>${C.sponsors.map((s) => `<li>${s}</li>`).join('')}</ul></section>` : ''}
 ${appel(r)}`,
 });
@@ -181,7 +185,7 @@ page({
   desc: `La préparation complète aux 7 matières du premier semestre HEC Lausanne : guides, fiches, QCM, anciens examens et corrections vidéo. ${elite.prix} CHF.`,
   ld: [ldProduit('Pack Elite', `Préparation complète aux 7 matières du premier semestre, ${totalLecons} leçons.`, elite.prix, 'pack-elite')],
   barre: barreAchat('Pack Elite', prix(elite), achat('pack-elite'), 'Obtenir le pack'),
-  corps: (r) => `<section class="entete"><div class="cadre-page produit"><div><h1>Tout ton semestre. Une seule préparation.</h1><p class="chapeau">Tout ce dont tu as besoin pour maîtriser tes cours, gagner du temps et réussir tes examens dans les 7 matières du premier semestre.</p><div class="achat">${prix(elite, totalSepare)}<span>Environ ${parMatiere} CHF par matière, au lieu de ${totalSepare} CHF achetées une par une</span><a class="bouton" href="${achat('pack-elite')}" rel="nofollow">Obtenir le Pack Elite</a></div>${listeOk(garanties)}</div>${img(r, 'pack-elite', 'Coffret Pack Elite HECPro posé sur un bureau', 1120, 840, '(max-width:900px) 100vw, 560px', { eager: true })}</div></section>
+  corps: (r) => `<section class="entete"><div class="cadre-page produit"><div><h1>Tout ton semestre. Une seule préparation.</h1><p class="chapeau">Tout ce dont tu as besoin pour maîtriser tes cours, gagner du temps et réussir tes examens dans les 7 matières du premier semestre.</p><div class="achat">${prix(elite, totalSepare)}<span>Moins de ${parMatiere} CHF par matière, au lieu de ${totalSepare} CHF achetées une par une</span><a class="bouton" href="${achat('pack-elite')}" rel="nofollow">Obtenir le Pack Elite</a></div>${listeOk(garanties)}</div>${img(r, 'pack-elite', 'Coffret Pack Elite HECPro posé sur un bureau', 1120, 840, '(max-width:900px) 100vw, 560px', { eager: true })}</div></section>
 <section class="cadre-page section duo haut"><div><h2>Ce que tu reçois</h2><p>Le Pack Découverte complet est inclus.</p></div>${listeOk(comparatif.map((l) => l[0]), 'grand')}</section>
 <section class="section gel"><div class="cadre-page"><div class="titre-section"><h2>Un aperçu concret de ce qui t’attend</h2><p>Deux pages d’une vraie fiche HECPro de statistiques : claire, structurée et pensée pour aller directement à l’essentiel.</p></div>${fiches(r)}</div></section>
 <section class="cadre-page section"><div class="titre-section"><h2>Les 7 matières incluses</h2><p>${totalLecons} leçons au total.</p></div>${tuiles(r, false)}</section>
@@ -195,8 +199,9 @@ page({
   ld: [ldProduit('Pack Découverte', 'Guides et fiches pour les 7 matières du premier semestre.', dec.prix, 'pack-decouverte')],
   barre: barreAchat('Pack Découverte', prix(dec), achat('pack-decouverte'), 'Obtenir le pack'),
   corps: (r) => `<section class="entete"><div class="cadre-page produit"><div><h1>Commence HEC avec les bons repères.</h1><p class="chapeau">Moins de flou, plus de repères. Tout ce qu’il faut pour prendre un bon départ dès les premières semaines.</p><div class="achat">${prix(dec)}<span>Les 7 matières du premier semestre</span><a class="bouton" href="${achat('pack-decouverte')}" rel="nofollow">Obtenir le Pack Découverte</a></div>${listeOk(garanties)}</div>${img(r, 'pack-decouverte', 'Guide du Pack Découverte HECPro et deux fiches', 1120, 840, '(max-width:900px) 100vw, 560px', { eager: true })}</div></section>
-<section class="cadre-page section duo haut"><div><h2>Ce que tu reçois</h2></div>${listeOk(['7 guides, un par matière', 'Contexte, fonctionnement et attentes de chaque matière', 'Fiches d’explication pour chaque cours', 'Une progression claire, semaine après semaine'], 'grand')}</section>
-<section class="section gel"><div class="cadre-page"><div class="titre-section"><h2>Et si tu prenais directement Elite ?</h2><p>Le Pack Elite contient tout le Pack Découverte. Pas besoin d’acheter les deux.</p></div>${tableau(r)}</div></section>`,
+<section class="cadre-page section duo haut"><div><h2>Ce que tu reçois</h2><p>Le point de départ pour comprendre HEC Lausanne, prendre tes repères et ne plus subir tes premiers cours.</p></div>${listeOk(['7 guides, un par matière', 'Contexte, fonctionnement et attentes de chaque matière', 'Fiches d’explication pour chaque cours', 'Une progression claire, semaine après semaine'], 'grand')}</section>
+<section class="section gel"><div class="cadre-page"><div class="titre-section"><h2>Les ${packDecouverte.length} documents du pack</h2><p>${pagesDecouverte.toLocaleString('fr-CH')} pages à lire en ligne, sur ton ordinateur, ta tablette ou ton téléphone.</p></div><ul class="documents">${packDecouverte.map(([t, d, p]) => `<li><strong>${t}</strong><span>${d}</span><span class="nb">${p} pages</span></li>`).join('')}</ul></div></section>
+<section class="cadre-page section"><div><div class="titre-section"><h2>Et si tu prenais directement Elite ?</h2><p>Le Pack Elite contient tout le Pack Découverte. Pas besoin d’acheter les deux.</p></div>${tableau(r)}</div></section>`,
 });
 
 // ───────── Matières
@@ -214,7 +219,7 @@ matieres.forEach((m, i) => {
     corps: (r) => `<section class="entete"><div class="cadre-page produit"><div><h1>${m.nom}</h1><p class="chapeau">${m.accroche}</p><div class="achat">${aff}<span>${libre ? 'Accès à l’intégralité du cours, sans engagement' : `${m.lecons} leçons, accès immédiat`}</span><a class="bouton" href="${lien}" ${libre ? ext : 'rel="nofollow"'}>${texte}</a></div></div><div><div class="quadrille grande" style="view-transition-name:fig-${m.slug}">${figure(m.slug)}</div><p class="legende">Passe la souris ou le doigt sur la figure pour la faire bouger.</p></div></div></section>
 <section class="cadre-page section duo haut"><div><h2>Ce que tu vas savoir faire</h2><p>${m.desc}</p></div>${listeOk(m.points, 'grand')}</section>
 <section class="section gel"><div class="cadre-page duo haut"><div><h2>Tout ce qu’il te faut pour maîtriser la matière</h2><p>Tout est réuni pour progresser pendant le semestre et arriver aux examens sans repartir de zéro.</p></div><ul class="contenu-liste">${m.contenu.map((x) => `<li>${x}</li>`).join('')}</ul></div></section>
-<section class="cadre-page section"><div class="encadre bleu offre"><h2>Les 7 matières dans un seul pack</h2><div><p>Le Pack Elite réunit ${m.nom} et les 6 autres matières du semestre pour ${elite.prix} CHF, soit environ ${parMatiere} CHF par matière.</p><a class="bouton" href="${r}pack-elite/">Voir le Pack Elite</a></div></div><p class="suivante">Matière suivante : <a href="${r}${suiv.slug}/">${suiv.nom}</a></p></section>`,
+<section class="cadre-page section"><div class="encadre bleu offre"><h2>Les 7 matières dans un seul pack</h2><div><p>Le Pack Elite réunit ${m.nom} et les 6 autres matières du semestre pour ${elite.prix} CHF, soit moins de ${parMatiere} CHF par matière.</p><a class="bouton" href="${r}pack-elite/">Voir le Pack Elite</a></div></div><p class="suivante">Matière suivante : <a href="${r}${suiv.slug}/">${suiv.nom}</a></p></section>`,
   });
 });
 

@@ -53,7 +53,20 @@ export const matieres = [
 ];
 
 // [fonction, dans Découverte, dans Elite]
+// Contenu du Pack Découverte : [titre, ce qu'on y trouve, pages]
+export const packDecouverte = [
+  ['La vie à la HEC, rentrée 2026-2027', 'Fonctionnement du Bachelor, crédits, sessions, campus, associations et méthode de travail', 25],
+  ['Mathématiques I', 'Contexte, attentes et fiches, des dérivées aux mathématiques financières', 430],
+  ['Statistiques I', 'Contexte, attentes, fiches de chaque cours et guide R', 123],
+  ['Microéconomie', 'Contexte, attentes et fiches de chaque cours', 117],
+  ['Comptabilité financière', 'Contexte, attentes et fiches de chaque cours', 131],
+  ['Informatique', 'Contexte, attentes et fiches de chaque cours', 122],
+  ['Management', 'Contexte, attentes et fiches de chaque cours', 96],
+  ['Durabilité', 'Les fiches de tous les modules', 63],
+];
+
 export const comparatif = [
+  ['La vie à la HEC, le guide de la rentrée', true, true],
   ['Un guide par matière : contexte, fonctionnement et attentes', true, true],
   ['Des fiches d’explication pour chaque cours', true, true],
   ['Une progression claire, semaine après semaine', true, true],
@@ -111,10 +124,11 @@ export const confidentialite = (c) => [
   ['Qui traite tes données', [`HEC Pro exploite ce site et décide de la manière dont tes données sont utilisées. Pour toute question, écris-nous sur WhatsApp au ${c.whatsapp.affichage}${c.exploitant.email ? ` ou à ${c.exploitant.email}` : ''}.`]],
   ['Ce que ce site collecte', ['Ce site vitrine n’utilise ni cookie, ni outil de mesure d’audience, ni publicité. Les polices, les images et la vidéo sont servies par le site lui-même.', `Le site est hébergé par ${c.hebergeur}. Comme tout hébergeur, il enregistre des données techniques de connexion, notamment ton adresse IP, pour faire fonctionner et sécuriser le service.`]],
   c.espaceActif
-    ? ['Quand tu achètes ou ouvres un compte', ['Le paiement est traité par Stripe. HEC Pro ne voit pas ton numéro de carte. Ton compte, tes achats et ta progression sont enregistrés chez Supabase, dans un centre de données à Zurich. Resend envoie les emails avec ton code de connexion.', 'Chaque page de cours affiche ton adresse email. Nous enregistrons les pages ouvertes, avec l’heure, pour repérer les partages de compte et les copies en masse.']]
+    ? ['Quand tu achètes ou ouvres un compte', ['Le paiement est traité par Stripe. HEC Pro ne voit pas ton numéro de carte. Ton compte, tes achats et ta progression sont enregistrés chez Supabase, dans un centre de données à Zurich. Resend envoie les emails avec ton code de connexion.', 'Chaque page de cours affiche ton adresse email. Nous enregistrons les pages ouvertes, avec l’heure, et les appareils connectés, trois au maximum, pour repérer les partages de compte et les copies en masse.']]
     : c.connexionInterne
-    ? ['Quand tu achètes ou ouvres un compte', ['Les achats se font sur notre boutique, fournie par Podia, qui place des cookies nécessaires au panier. Le paiement est traité par Stripe ou PayPal. HEC Pro ne voit pas ton numéro de carte.', 'Ton compte étudiant, tes accès et ta progression sont enregistrés chez Supabase, dans un centre de données à Zurich. Resend envoie les emails avec ton code de connexion.', 'Chaque page de cours affiche ton adresse email. Nous enregistrons les pages ouvertes, avec l’heure, pour repérer les partages de compte et les copies en masse.']]
+    ? ['Quand tu achètes ou ouvres un compte', ['Les achats se font sur notre boutique, fournie par Podia, qui place des cookies nécessaires au panier. Le paiement est traité par Stripe ou PayPal. HEC Pro ne voit pas ton numéro de carte.', 'Ton compte étudiant, tes accès et ta progression sont enregistrés chez Supabase, dans un centre de données à Zurich. Resend envoie les emails avec ton code de connexion.', 'Chaque page de cours affiche ton adresse email. Nous enregistrons les pages ouvertes, avec l’heure, et les appareils connectés, trois au maximum, pour repérer les partages de compte et les copies en masse.']]
     : ['Quand tu achètes ou ouvres un compte', ['Les achats, les comptes et l’accès aux cours se font sur notre boutique, fournie par Podia. Les données traitées sont ton adresse email, ton nom, tes achats et ton utilisation des cours. Podia place des cookies nécessaires au panier et à la connexion.', 'Le paiement est traité par Stripe ou PayPal. HEC Pro ne voit pas ton numéro de carte.']],
+  ['Quand tu t’inscris aux nouvelles', ['Le formulaire « Reste informé » enregistre ton adresse email et la date, chez Supabase à Zurich, pour t’envoyer les nouveautés et les offres HEC Pro. Une empreinte de ton adresse IP sert à bloquer les robots. Tu peux te désinscrire à tout moment en nous écrivant.']],
   ['Quand tu nous écris', ['Si tu nous contactes sur WhatsApp, service de Meta, nous recevons ton numéro, ton nom de profil et le contenu de tes messages. Nous les utilisons pour te répondre et organiser ton coaching ou ton accès.']],
   ['Pourquoi nous utilisons ces données', [['Traiter ta commande et te donner accès aux contenus', 'Répondre à tes questions et organiser le coaching', 'Respecter nos obligations légales, notamment comptables']]],
   ['Prestataires et transfert à l’étranger', ['Tes données ne sont pas vendues. Elles sont transmises aux prestataires cités plus haut dans la mesure nécessaire au service. Ces prestataires peuvent les traiter hors de Suisse, notamment aux États-Unis et dans l’Union européenne.']],
