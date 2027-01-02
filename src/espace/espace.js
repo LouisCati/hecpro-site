@@ -116,7 +116,7 @@ const marque = () => `${session?.e ?? ''}  ${new Date().toLocaleDateString('fr-C
 const filigrane = (c, x) => {
   const t = marque(), W = c.width, H = c.height; x.save(); x.fillStyle = '#07363a';
   x.globalAlpha = .42; x.textAlign = 'right'; x.font = `500 ${Math.round(W / 96)}px Figtree,sans-serif`; x.fillText(t, W * .965, H - W * .012); x.textAlign = 'left';
-  const f = Math.round(W / 22); x.globalAlpha = .011; x.font = `700 ${f}px Figtree,sans-serif`; x.translate(W / 2, H / 2); x.rotate(-.5); const pas = x.measureText(t).width + f * 2, R = Math.hypot(W, H) / 2;
+  const f = Math.round(W / 22); x.globalAlpha = .008; x.font = `700 ${f}px Figtree,sans-serif`; x.translate(W / 2, H / 2); x.rotate(-.5); const pas = x.measureText(t).width + f * 2, R = Math.hypot(W, H) / 2;
   for (let y = -R, i = 0; y < R; y += f * 4, i++) for (let X = -R - (i % 2) * pas / 2; X < R; X += pas) x.fillText(t, X, y);
   x.restore();
 };
