@@ -79,9 +79,9 @@
 .lec-barre input{width:3.6rem;height:2.2rem;padding:0 .3rem;text-align:center;border:0;border-radius:5px}.lec-barre :focus-visible{outline-color:#fff}
 .lec-marque{margin:.5rem 0 0;max-width:none;text-align:right;font-size:.8rem;color:var(--encre-2)}.lec-coin{position:absolute;top:0;right:0;width:4.2rem;height:4.2rem;background:#000;border-radius:0 6px 0 0;z-index:1}
 #annonce{position:fixed;left:50%;bottom:5rem;transform:translate(-50%,1rem);background:#fff;border:1px solid var(--trait);border-radius:8px;box-shadow:0 14px 36px -16px rgb(7 54 58/.6);padding:.7rem 1.1rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:6;max-width:calc(100vw - 2rem)}
-#annonce.vu{opacity:1;transform:translate(-50%,0);pointer-events:auto}#annonce button{margin-left:.9rem;background:none;border:0;padding:0;font:600 1rem var(--texte);color:inherit;text-decoration:underline;cursor:pointer}
+body:not(:has(.lec-barre)) #annonce{bottom:1.2rem}#annonce.vu{opacity:1;transform:translate(-50%,0);pointer-events:auto}#annonce button{margin-left:.9rem;background:none;border:0;padding:0;font:600 1rem var(--texte);color:inherit;text-decoration:underline;cursor:pointer}
 .capture .lec-contenu{visibility:hidden}.capture .lec-zone::before{content:var(--pause);position:fixed;z-index:3;top:45%;left:calc(50% + 9.5rem);transform:translateX(-50%);width:min(22rem,80vw);text-align:center;font-weight:600;cursor:pointer}
-.genre-quiz,.genre-video{width:min(100%,70rem)}.genre-quiz iframe{width:100%;height:calc(100vh - 12rem);min-height:34rem;border:0;border-radius:6px;background:#152029}
+.genre-quiz,.genre-video{width:min(100%,70rem)}.genre-quiz iframe{width:100%;height:calc(100vh - 9.5rem);min-height:34rem;border:0;border-radius:6px;background:#152029}
 .genre-video iframe{width:100%;aspect-ratio:16/9;border:0;background:#000;border-radius:6px}
 .lec-suite{max-width:58rem;margin:1.4rem auto 0;display:flex;justify-content:space-between;gap:1rem}
 @media(max-width:900px){
