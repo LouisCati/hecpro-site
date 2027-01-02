@@ -1,4 +1,4 @@
-import { figure } from './figures.js';
+import { figure, dessin } from './figures.js';
 
 const SB = 'https://whenzhbcmlwuzolmnbjp.supabase.co', CLE = 'sb_publishable_PttpYQG1RliSIx7WiBpshA__TVhD8gO';
 const app = document.getElementById('app');
@@ -47,6 +47,30 @@ const SIGNE = { document: '<path d="M4 4h12M4 8h12M4 12h12M4 16h7"/>', quiz: '<p
 const signe = (g) => `<svg class="signe" viewBox="0 0 20 20" aria-hidden="true">${SIGNE[g]}</svg>`;
 const GENRE = { document: 'Document', quiz: 'Quiz', video: 'Vidéo' };
 
+// ───────── Progression : la figure de chaque matière se dessine à mesure que l'étudiant avance
+const svg = (c, d) => `<svg class="figure${c}" viewBox="0 0 320 200" aria-hidden="true">${d}</svg>`;
+const trace = (slug, q) => `<span class="quadrille trace">${q < 1 ? svg(' fantome', dessin(slug)) : ''}${q ? svg(' encre', dessin(slug, q)) : ''}</span>`;
+const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'], s1 = (k, un, des) => `${k}${n}${k > 1 ? des : un}`;
+const COCHE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>';
+const semaine = (r) => {
+  const ici = r.jours.includes(r.jour), phrase = r.serie > 1 ? `${r.serie}${n}jours de suite` : ici ? 'Ta journée est cochée' : 'Ouvre une leçon pour cocher ta journée';
+  const suite = r.serie > 1 && !ici ? 'Ouvre une leçon aujourd’hui pour continuer.' : r.semaine ? `${s1(r.semaine, 'leçon terminée', 'leçons terminées')} cette semaine.` : ici ? 'Termine une leçon pour faire avancer ta figure.' : 'Une seule suffit.';
+  return `<section class="ep-semaine" aria-label="Ta semaine"><ol>${JOURS.map((j, i) => { const fait = r.jours.includes(i + 1), auj = r.jour === i + 1; return `<li class="${fait ? 'fait' : ''}${auj ? ' auj' : ''}"><span aria-hidden="true">${j[0]}</span><i>${fait ? COCHE : ''}</i><span class="sr">${j}${auj ? ', aujourd’hui' : ''}${fait ? ', étudié' : ''}</span></li>`; }).join('')}</ol><p><strong>${phrase}</strong>${suite}</p></section>`;
+};
+const ETAPES = [['1', 'Première leçon', (r) => [r.faites, 1]], ['10', 'Dix leçons', (r) => [r.faites, 10], (a) => `${a} sur 10`], ['§', 'Premier chapitre', (r) => [r.chapitres, 1]], ['80', 'Un quiz à 80 %', (r) => [r.quiz, 80], (a) => a ? `Ton meilleur : ${a}${n}%` : ''], ['7j', 'Sept jours de suite', (r) => [r.record, 7], (a) => a > 1 ? `Ton record : ${a} jours` : ''], ['✓', 'Une matière entière', (r) => [r.matieres, 1]]];
+const etapes = (r) => {
+  const faites = ETAPES.filter(([, , f]) => { const [a, b] = f(r); return a >= b; }).map((e) => e[1]), vues = garde('hecpro-etapes'), neuves = vues ? faites.filter((x) => !vues.includes(x)) : [];
+  garde('hecpro-etapes', [...new Set([...(vues ?? []), ...faites])]);
+  return { neuves, html: `<h2>Tes étapes</h2><ul class="ep-etapes">${ETAPES.map(([m, nom, f, reste]) => { const [a, b] = f(r), ok = a >= b; return `<li class="${ok ? 'fait' : ''}${neuves.includes(nom) ? ' neuve' : ''}"><span class="tampon" aria-hidden="true">${m === '✓' ? COCHE : m}</span><strong>${nom.replace(' %', `${n}%`)}</strong><span>${ok ? 'Franchie' : reste?.(a) || 'À venir'}</span></li>`; }).join('')}</ul>` };
+};
+// Fin d'un chapitre ou d'une matière : la figure avance sous les yeux de l'étudiant
+let finFete; const feter = (slug, nom, titre, texte, avant, apres) => {
+  clearTimeout(finFete); document.getElementById('fete')?.remove(); const z = document.createElement('div'); z.id = 'fete'; z.setAttribute('role', 'status');
+  const dessinable = slug !== 'pack-decouverte'; z.innerHTML = `${dessinable ? trace(slug, calme ? apres : Math.max(avant, .01)) : ''}<div><strong>${titre}</strong><p>${texte}</p></div><button type="button" aria-label="Fermer">×</button>`;
+  const fermer = () => { z.classList.remove('vu'); setTimeout(() => z.remove(), 300); }; z.querySelector('button').onclick = fermer; document.body.append(z); requestAnimationFrame(() => requestAnimationFrame(() => z.classList.add('vu'))); finFete = setTimeout(fermer, 7000);
+  const e = z.querySelector('.encre'); if (!e || calme) return; const t0 = performance.now() + 450, pas = (t) => { if (!z.isConnected) return; const k = Math.min(1, Math.max(0, (t - t0) / 1400)), q = avant + (apres - avant) * (1 - (1 - k) ** 3); e.innerHTML = dessin(slug, Math.max(q, .01)); if (k < 1) requestAnimationFrame(pas); else if (apres === 1) z.querySelector('.fantome')?.remove(); }; requestAnimationFrame(pas);
+};
+
 // ───────── Vues
 const memoire = new Map();
 const matiere = async (slug, frais = false) => { if (frais || !memoire.has(slug)) memoire.set(slug, await (await appel(`a=matiere&m=${encodeURIComponent(slug)}`)).json()); return memoire.get(slug); };
@@ -80,15 +104,18 @@ const vueConnexion = () => {
 };
 
 const NOMS = { 'pack-decouverte': 'Pack Découverte' };
-const vignette = (slug) => slug === 'pack-decouverte' ? `<img src="${RACINE}assets/img/pack-decouverte-560.webp" alt="" width="560" height="420" loading="lazy">` : `<span class="quadrille">${figure(slug, true)}</span>`;
+const vignette = (slug, q) => slug === 'pack-decouverte' ? `<img src="${RACINE}assets/img/pack-decouverte-560.webp" alt="" width="560" height="420" loading="lazy">` : q === undefined ? `<span class="quadrille">${figure(slug, true)}</span>` : trace(slug, q);
 const vueCours = async () => {
   const d = memoire.get('accueil');
   const cours = d.produits.filter((p) => p.genre === 'matiere' || p.total), ouverts = cours.filter((p) => p.ouvert), fermes = cours.filter((p) => !p.ouvert && p.genre === 'matiere');
-  const carte = (p) => `<a class="ep-carte" href="#/cours/${p.slug}" data-slug="${p.slug}" data-nom="${h(p.nom.toLowerCase())}">${vignette(p.slug)}<strong>${h(p.nom)}</strong>${avance(p.faites, p.total)}</a>`;
+  const carte = (p) => `<a class="ep-carte" href="#/cours/${p.slug}" data-slug="${p.slug}" data-nom="${h(p.nom.toLowerCase())}">${vignette(p.slug, p.total ? p.faites / p.total : 0)}<strong>${h(p.nom)}</strong>${avance(p.faites, p.total)}</a>`;
   const ferme = (p) => `<a class="ep-carte ferme" href="${RACINE}${p.slug}/">${vignette(p.slug)}<strong>${h(p.nom)}</strong><span>${p.prix_chf}${n}CHF</span></a>`;
-  const l = d.derniere, reprise = l ? `<a class="ep-reprise" href="#/lecon/${l.matiere}/${l.id}${l.page > 1 ? `/${l.page}` : ''}"><span>Reprendre</span><strong>${h(l.titre)}</strong><span>${h(cours.find((p) => p.slug === l.matiere)?.nom ?? '')}${l.page > 1 ? `, page ${l.page}` : ''}</span></a>` : '';
-  await poser(cadre(`<header class="ep-titre"><h1>Mes cours</h1>${ouverts.length > 3 ? '<input type="search" placeholder="Rechercher un cours" aria-label="Rechercher un cours">' : ''}</header>${reprise}${ouverts.length ? `<div class="ep-grille">${ouverts.map(carte).join('')}</div>` : `<p class="ep-vide">Aucun cours n’est lié à ${h(d.email)}. Si tu as payé avec une autre adresse, reconnecte-toi avec celle-ci ou <a href="${AIDE}" rel="noopener">écris-nous</a>.</p>`}${fermes.length ? `<h2>Pas encore dans ton espace</h2><div class="ep-grille petite">${fermes.map(ferme).join('')}</div>` : ''}`, 'cours'));
+  const l = d.derniere, mat = l && cours.find((p) => p.slug === l.matiere), ou = l?.page > 1 ? `, page ${l.page}${l.pages ? ` sur ${l.pages}` : ''}` : '';
+  const reprise = l ? `<a class="ep-reprise" href="#/lecon/${l.matiere}/${l.id}${l.page > 1 ? `/${l.page}` : ''}"><span class="mat">${h(mat?.nom ?? '')}${ou}</span><strong>${h(l.titre)}</strong>${l.pages > 1 ? `<span class="barre" style="--p:${pct(l.page ?? 1, l.pages)}"></span>` : ''}<span class="bouton">Reprendre</span></a>` : ouverts.length ? `<a class="ep-reprise" href="#/cours/${ouverts[0].slug}"><span class="mat">Pour commencer</span><strong>Ouvre ta première leçon, ta progression se dessine ensuite toute seule</strong><span class="bouton">Commencer</span></a>` : '';
+  const r = ouverts.length ? d.rythme : null, et = r ? etapes(r) : null;
+  await poser(cadre(`<header class="ep-titre"><h1>Mes cours</h1>${ouverts.length > 3 ? '<input type="search" placeholder="Rechercher un cours" aria-label="Rechercher un cours">' : ''}</header>${reprise || r ? `<div class="ep-tete">${reprise}${r ? semaine(r) : ''}</div>` : ''}${ouverts.length ? `<div class="ep-grille">${ouverts.map(carte).join('')}</div>` : `<p class="ep-vide">Aucun cours n’est lié à ${h(d.email)}. Si tu as payé avec une autre adresse, reconnecte-toi avec celle-ci ou <a href="${AIDE}" rel="noopener">écris-nous</a>.</p>`}${et?.html ?? ''}${fermes.length ? `<h2>Pas encore dans ton espace</h2><div class="ep-grille petite">${fermes.map(ferme).join('')}</div>` : ''}`, 'cours'));
   filtrer('.ep-grille:not(.petite) .ep-carte');
+  if (et?.neuves.length) annoncer(`Étape franchie : ${et.neuves.at(-1)}`);
   // Le cours se charge dès que la souris passe dessus
   app.querySelectorAll('[data-slug]').forEach((c) => c.addEventListener('pointerenter', () => matiere(c.dataset.slug).catch(() => {}), { once: true }));
 };
@@ -99,15 +126,29 @@ const filtrer = (cible) => app.querySelector('[type=search]')?.addEventListener(
 });
 
 const parSection = (lecons) => lecons.reduce((a, l) => { const s = a.at(-1); s?.[0] === l.section ? s[1].push(l) : a.push([l.section, [l]]); return a; }, []);
-const ligne = (slug, l, actif) => `<li data-nom="${h(l.titre)}"><a href="#/lecon/${slug}/${l.id}"${actif ? ' aria-current="page"' : ''}>${signe(l.genre)}<span>${h(l.titre)}</span><span class="sr">${GENRE[l.genre]}${l.faite ? ', terminé' : ''}</span>${l.faite ? '<svg class="faite" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>' : ''}</a></li>`;
+const FAITE = '<svg class="faite" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>';
+const info = (l) => l.genre === 'document' && l.nb_pages ? `${l.nb_pages}${n}p.` : l.genre === 'quiz' && l.meilleur != null ? `${l.meilleur}${n}%` : '';
+const ligne = (slug, l, actif, large) => `<li data-nom="${h(l.titre)}" data-genre="${l.genre}"${l.faite ? ' data-faite' : ''}><a href="#/lecon/${slug}/${l.id}"${actif ? ' aria-current="page"' : ''}>${signe(l.genre)}<span>${h(l.titre)}</span><span class="sr">${GENRE[l.genre]}${l.faite ? ', terminé' : ''}${large && l.genre === 'quiz' && l.meilleur != null ? ', meilleur résultat' : ''}</span>${large ? `<span class="info">${info(l)}</span>` : ''}${l.faite ? FAITE : ''}</a></li>`;
 
+const TRIS = [['', 'Tout'], ['afaire', 'À faire'], ['document', 'Documents'], ['quiz', 'Quiz'], ['video', 'Vidéos']];
+const puces = (lecons) => { const k = TRIS.filter(([t]) => !t || (t === 'afaire' ? lecons.some((l) => l.faite) && lecons.some((l) => !l.faite) : lecons.some((l) => l.genre === t) && lecons.some((l) => l.genre !== t))); return k.length > 2 ? `<div class="ep-puces" role="group" aria-label="Filtrer les leçons">${k.map(([t, nom]) => `<button type="button" data-tri="${t}" aria-pressed="${!t}">${nom}</button>`).join('')}</div>` : ''; };
+const trier = () => {
+  const champ = app.querySelector('[type=search]'), boutons = [...app.querySelectorAll('[data-tri]')]; let tri = ''; const details = [...app.querySelectorAll('.ep-matiere details')], ouverts = details.map((d) => d.open);
+  const vide = document.createElement('p'); vide.className = 'ep-vide'; vide.hidden = true; vide.textContent = 'Aucune leçon ne correspond.'; details.at(-1)?.after(vide);
+  const passer = () => {
+    const q = plat(champ?.value.trim() ?? ''), actif = !!(q || tri); app.querySelectorAll('.ep-matiere li').forEach((c) => { c.hidden = !(plat(c.dataset.nom).includes(q) && (!tri || (tri === 'afaire' ? !('faite' in c.dataset) : c.dataset.genre === tri))); });
+    details.forEach((d, i) => { d.hidden = !d.querySelector('li:not([hidden])'); d.dataset.force = actif ? '1' : ''; d.open = actif || ouverts[i]; }); vide.hidden = details.some((d) => !d.hidden);
+  };
+  champ?.addEventListener('input', passer); boutons.forEach((b) => b.addEventListener('click', () => { tri = b.dataset.tri; boutons.forEach((x) => x.setAttribute('aria-pressed', x === b)); passer(); }));
+  details.forEach((d, i) => d.addEventListener('toggle', () => { if (!d.dataset.force) ouverts[i] = d.open; }));
+};
 const vueMatiere = async (slug) => {
   const deja = memoire.get(slug), d = deja ?? await matiere(slug), faites = d.lecons.filter((l) => l.faite).length, suite = d.lecons.find((l) => !l.faite) ?? d.lecons[0];
   const fermees = new Set(garde('hecpro-sections') ?? []);
   const fin = faites === d.lecons.length && faites;
-  await poser(cadre(`<a class="ep-retour" href="#/">Mes cours</a><div class="ep-matiere"><div><header class="ep-titre"><h1>${h(d.nom)}</h1>${d.lecons.length > 12 ? '<input type="search" placeholder="Rechercher une leçon" aria-label="Rechercher une leçon">' : ''}</header><div class="barre" style="--p:${pct(faites, d.lecons.length)}"></div><p>${faites} sur ${d.lecons.length} terminés (${pct(faites, d.lecons.length)}${n}%)</p>${parSection(d.lecons).map(([s, l]) => `<details data-section="${h(slug + s)}"${fermees.has(slug + s) ? '' : ' open'}><summary>${h(s)}<span>${l.filter((x) => x.faite).length}/${l.length}</span></summary><ul>${l.map((x) => ligne(slug, x)).join('')}</ul></details>`).join('')}</div><div class="ep-fiche">${vignette(slug)}${suite ? `<a class="bouton" href="#/lecon/${slug}/${suite.id}">${fin ? 'Revoir le cours' : faites ? 'Continuer' : 'Commencer'}</a><p>${fin ? 'Tu as terminé toutes les leçons.' : `${faites ? 'Prochaine leçon' : 'Première leçon'} : ${h(suite.titre)}`}</p>` : ''}</div></div>`, 'cours'));
-  filtrer('.ep-matiere li');
-  app.querySelectorAll('[data-section]').forEach((x) => x.addEventListener('toggle', () => { if (app.querySelector('[type=search]')?.value) return; x.open ? fermees.delete(x.dataset.section) : fermees.add(x.dataset.section); garde('hecpro-sections', [...fermees]); }));
+  await poser(cadre(`<a class="ep-retour" href="#/">Mes cours</a><div class="ep-matiere"><div><header class="ep-titre"><h1>${h(d.nom)}</h1>${d.lecons.length > 12 ? '<input type="search" placeholder="Rechercher une leçon" aria-label="Rechercher une leçon">' : ''}</header><div class="barre" style="--p:${pct(faites, d.lecons.length)}"></div><p>${faites} sur ${d.lecons.length} terminés (${pct(faites, d.lecons.length)}${n}%)</p>${puces(d.lecons)}${parSection(d.lecons).map(([s, l]) => `<details data-section="${h(slug + s)}"${fermees.has(slug + s) ? '' : ' open'}><summary>${h(s)}<span${l.every((x) => x.faite) ? ' class="plein"' : ''}>${l.filter((x) => x.faite).length}/${l.length}</span></summary><ul>${l.map((x) => ligne(slug, x, false, true)).join('')}</ul></details>`).join('')}</div><div class="ep-fiche">${vignette(slug, d.lecons.length ? faites / d.lecons.length : 0)}${suite ? `<a class="bouton" href="#/lecon/${slug}/${suite.id}">${fin ? 'Revoir le cours' : faites ? 'Continuer' : 'Commencer'}</a><p>${fin ? 'Tu as terminé toutes les leçons.' : `${faites ? 'Prochaine leçon' : 'Première leçon'} : ${h(suite.titre)}`}</p>${!fin && slug !== 'pack-decouverte' ? '<p class="petit">Ta figure se dessine à chaque leçon terminée.</p>' : ''}` : ''}</div></div>`, 'cours'));
+  trier();
+  app.querySelectorAll('[data-section]').forEach((x) => x.addEventListener('toggle', () => { if (x.dataset.force) return; x.open ? fermees.delete(x.dataset.section) : fermees.add(x.dataset.section); garde('hecpro-sections', [...fermees]); }));
 };
 
 // Chaque page arrive comme une image. L'adresse de l'étudiant figure une fois, en petit, en bas de page.
@@ -135,6 +176,7 @@ const chargerPage = async (id, k) => {
   const cle = `${id}/${k}`; if (pagesLues.has(cle)) { const b = pagesLues.get(cle); pagesLues.delete(cle); pagesLues.set(cle, b); return b; }
   const b = new Blob([await ouvrir(`a=page&lecon=${id}&n=${k}`)]); pagesLues.set(cle, b); if (pagesLues.size > 120) pagesLues.delete(pagesLues.keys().next().value); return b;
 };
+const fil = (q) => app.querySelector('.lec-haut')?.style.setProperty('--lu', q);
 const ZOOMS = [.5, .65, .8, 1, 1.25, 1.5, 2];
 
 const lireDocument = (l, zone, depart) => {
@@ -171,7 +213,7 @@ const lireDocument = (l, zone, depart) => {
   const tourner = () => { while (vivant && actifs < 4 && attente.size) { let c, d = Infinity; for (const p of attente) { const r = p.getBoundingClientRect(), e = Math.abs(r.top + r.height / 2 - innerHeight / 2); if (e < d) { d = e; c = p; } } attente.delete(c); if (!c.dataset.vue || c.firstElementChild) continue; actifs++; dessiner(c).finally(() => { actifs--; tourner(); }); } };
   let delai; const bientot = () => { clearTimeout(delai); delai = setTimeout(tourner, 90); };
   const o = new IntersectionObserver((es) => { for (const e of es) { const c = e.target; if (e.isIntersecting) { c.dataset.vue = '1'; attente.add(c); } else if (c.dataset.vue) { delete c.dataset.vue; attente.delete(c); c.replaceChildren(); } } bientot(); }, { rootMargin: '1600px 0px' });
-  const o2 = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { courante = +e.target.dataset.page; if (document.activeElement !== num) num.value = courante; clearTimeout(noter); noter = setTimeout(() => { delete souvenirs[l.id]; souvenirs[l.id] = courante; const c = Object.keys(souvenirs); if (c.length > 200) delete souvenirs[c[0]]; garde('hecpro-pages', souvenirs); }, 800); } }, { rootMargin: '-49% 0px -49% 0px' });
+  const o2 = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { courante = +e.target.dataset.page; fil(courante / l.nb_pages); if (document.activeElement !== num) num.value = courante; clearTimeout(noter); noter = setTimeout(() => { delete souvenirs[l.id]; souvenirs[l.id] = courante; const c = Object.keys(souvenirs); if (c.length > 200) delete souvenirs[c[0]]; garde('hecpro-pages', souvenirs); }, 800); } }, { rootMargin: '-49% 0px -49% 0px' });
   cadres.forEach((p) => { o.observe(p); o2.observe(p); });
   const clavier = (e) => { if (e.target.closest('input,textarea') || e.altKey || e.ctrlKey || e.metaKey) return; if (e.key === 'ArrowRight') aller(courante + 1, true); else if (e.key === 'ArrowLeft') aller(courante - 1, true); else if (e.key === '+') zoomer(niveau + 1, true); else if (e.key === '-') zoomer(niveau - 1, true); else return; e.preventDefault(); };
   document.addEventListener('keydown', clavier);
@@ -180,6 +222,8 @@ const lireDocument = (l, zone, depart) => {
   return () => { vivant = false; clearTimeout(noter); clearTimeout(delai); o.disconnect(); o2.disconnect(); document.removeEventListener('keydown', clavier); };
 };
 
+// Le quiz tourne dans un cadre fermé : il ne transmet que son pourcentage final, et pas celui d'une reprise des seules erreurs
+const SUIVI = '(function(){var vu=false,reprise=false;addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("button");if(!b)return;if(/refaire/i.test(b.textContent))reprise=true;else if(/nouvelle|commencer|lancer/i.test(b.textContent))reprise=false},true);setInterval(function(){var r=document.getElementById("resultPercent")||document.getElementById("final-pct"),ok=!!r&&r.offsetParent!==null;if(ok&&!vu){var m=/[0-9]+/.exec(r.textContent);if(m&&!reprise)parent.postMessage({hecpro:"resultat",pct:+m[0]},"*");reprise=false}vu=ok},300)})()';
 const vueLecon = async (slug, id, page) => {
   const d = await matiere(slug), i = d.lecons.findIndex((l) => l.id === +id), l = d.lecons[i];
   if (!l) throw new Refus('acces');
@@ -194,16 +238,29 @@ const vueLecon = async (slug, id, page) => {
   plan.addEventListener('keydown', (e) => { if (e.key === 'Escape') { montrerPlan(false); boutonPlan.focus(); } });
   const etatFaite = () => { b.innerHTML = l.faite ? 'Terminé' : '<span class="long">Marquer comme terminé</span><span class="court" aria-hidden="true">Terminer</span>'; b.setAttribute('aria-pressed', l.faite); };
   etatFaite();
+  const avancer = (fait) => {
+    const plein = l.faite === fait; l.faite = fait; memoire.delete('accueil'); if (b.isConnected) etatFaite(); if (plein) return;
+    const t = plan.querySelector('[aria-current]'); if (t) { t.querySelector('.faite')?.remove(); if (fait) t.insertAdjacentHTML('beforeend', FAITE); }
+    if (!fait) return; const k = d.lecons.filter((x) => x.faite).length, N = d.lecons.length, chapitre = d.lecons.filter((x) => x.section === l.section);
+    if (k === N) feter(slug, d.nom, 'Matière terminée', `Tu as fait les ${N} leçons de ${h(d.nom)}. Bravo.`, (k - 1) / N, 1);
+    else if (chapitre.length > 1 && chapitre.every((x) => x.faite)) feter(slug, d.nom, 'Chapitre terminé', `${h(l.section)}, ${chapitre.length} leçons. Tu en es à ${k} sur ${N} en ${h(d.nom)}.`, (k - chapitre.length) / N, k / N);
+  };
   // L'affichage change tout de suite, le serveur suit
-  const marquer = async (fait) => { const avant = l.faite; l.faite = fait; memoire.delete('accueil'); if (b.isConnected) etatFaite(); try { await appel(`a=terminer&lecon=${l.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fait }) }); } catch { l.faite = avant; if (b.isConnected) etatFaite(); annoncer('Ta progression n’a pas pu être enregistrée. Vérifie ta connexion.'); } };
+  const marquer = async (fait) => { const avant = l.faite; avancer(fait); try { await appel(`a=terminer&lecon=${l.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fait }) }); } catch { avancer(avant); document.getElementById('fete')?.remove(); annoncer('Ta progression n’a pas pu être enregistrée. Vérifie ta connexion.'); } };
   b.addEventListener('click', () => marquer(!l.faite));
   app.querySelector('[data-suite]').addEventListener('click', () => { if (!l.faite) marquer(true); location.hash = ap ? `#/lecon/${slug}/${ap.id}` : `#/cours/${slug}`; });
   if (l.genre === 'quiz') {
     zone.innerHTML = '<p class="ep-charge">Chargement du quiz…</p>';
-    const garni = '<style>html{-webkit-user-select:none;user-select:none}@media print{html{display:none!important}}</style><script>addEventListener("contextmenu",function(e){e.preventDefault()});addEventListener("copy",function(e){e.preventDefault()})<\/script>';
+    const garni = '<style>[hidden]{display:none!important}html{-webkit-user-select:none;user-select:none}@media print{html{display:none!important}}</style><script>addEventListener("contextmenu",function(e){e.preventDefault()});addEventListener("copy",function(e){e.preventDefault()});' + SUIVI + '<\/script>';
     const html = new TextDecoder().decode(await ouvrir(`a=quiz&lecon=${l.id}`)), f = document.createElement('iframe');
     if (!zone.isConnected) return;
     f.setAttribute('sandbox', 'allow-scripts'); f.title = l.titre; f.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + garni) : garni + html; zone.replaceChildren(f); zone.insertAdjacentHTML('beforeend', signature());
+    const recevoir = async (e) => {
+      const p = e.data?.pct; if (e.source !== f.contentWindow || e.data?.hecpro !== 'resultat' || !Number.isInteger(p) || p < 0 || p > 100) return;
+      const avant = l.meilleur; avancer(true);
+      try { const r = await (await appel(`a=resultat&lecon=${l.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pct: p }) })).json(); l.meilleur = r.meilleur; if (b.isConnected) annoncer(avant == null ? `Résultat enregistré : ${p}${n}%.` : p > avant ? `${p}${n}%, ton meilleur résultat sur ce quiz.` : `${p}${n}%. Ton meilleur reste ${r.meilleur}${n}%.`); } catch { annoncer('Ton résultat n’a pas pu être enregistré. Vérifie ta connexion.'); }
+    };
+    addEventListener('message', recevoir); arret = () => removeEventListener('message', recevoir);
   } else if (l.genre === 'video') {
     const v = await (await appel(`a=video&lecon=${l.id}`)).json(); if (!zone.isConnected) return;
     zone.innerHTML = v.origine === 'google-drive' && /^[\w-]+$/.test(v.reference ?? '') ? `<iframe title="${h(l.titre)}" src="https://drive.google.com/file/d/${v.reference}/preview" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe><div class="lec-coin" aria-hidden="true"></div>${signature()}` : '<p>Cette vidéo arrive bientôt.</p>';

@@ -1,4 +1,4 @@
-import { dessin, repos } from './figures.js?v=38c61a9f';
+import { dessin, repos } from './figures.js?v=d4b26ab0';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
